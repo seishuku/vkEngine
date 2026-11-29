@@ -13,6 +13,7 @@
 #include "../perframe.h"
 #include "linegraph.h"
 #include "postprocess/bloom.h"
+#include "postprocess/summed_area.h"
 
 extern VkuContext_t vkContext;
 extern VkuSwapchain_t swapchain;
@@ -155,12 +156,15 @@ bool CreateCompositePipeline(void)
 
 	// Post-process chain runs in the order they are added.
 	PostProcess_Register(&bloomEffect);
+	PostProcess_Register(&summedAreaEffect);
 
 	if(!PostProcess_CreateAll())
 		return false;
 
 	bloomEffect.SetInput(&bloomEffect, &colorResolve[0], 0);
 	bloomEffect.SetInput(&bloomEffect, &colorResolve[1], 1);
+	summedAreaEffect.SetInput(&summedAreaEffect, &colorResolve[0], 0);
+	summedAreaEffect.SetInput(&summedAreaEffect, &colorResolve[1], 1);
 
 	return true;
 }
@@ -226,6 +230,8 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 	vkuDescriptorSet_UpdateBindingBufferInfo(&compositePipeline.descriptorSet, 5, lights.buffer[frameIndex].buffer, 0, VK_WHOLE_SIZE);
 	vkuDescriptorSet_UpdateBindingBufferInfo(&compositePipeline.descriptorSet, 6, lights.shadowBuffer[frameIndex].buffer, 0, VK_WHOLE_SIZE);
 	vkuDescriptorSet_UpdateBindingImageInfo(&compositePipeline.descriptorSet, 7, lights.shadowDepth.sampler, lights.shadowDepth.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+	const VkuImage_t *summedAreaImage=summedAreaEffect.GetOutput(&summedAreaEffect, eye);
+	vkuDescriptorSet_UpdateBindingImageInfo(&compositePipeline.descriptorSet, 8, summedAreaImage->sampler, summedAreaImage->imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 	vkuAllocateUpdateDescriptorSet(&compositePipeline.descriptorSet, perFrame[frameIndex].descriptorPool);
 	vkCmdBindDescriptorSets(perFrame[frameIndex].commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, compositePipeline.pipelineLayout, 0, 1, &compositePipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
@@ -234,6 +240,7 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 	{
 		uint32_t uSize[2];
 		uint32_t uSamples, uFrame;
+		float uFocusDistance, uMaxBlurRadius, uDofStrength, uFocusRange;
 	} PC;
 
 	PC.uSize[0]=config.renderWidth;
@@ -241,6 +248,7 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 	PC.uSamples=config.msaaSamples;
 	PC.uFrame=uFrame++;
 
+	DBGPRINTF(DEBUG_INFO, "Focus dist: %0.3f Blur Radius: %0.3f Dof strength: %0.3f Focus range: %0.3f\r     ", PC.uFocusDistance, PC.uMaxBlurRadius, PC.uDofStrength, PC.uFocusRange);
 #ifdef ANDROID
 	matrix mvp=MatrixMult(MatrixScale(1.0f, -1.0f, 1.0f), MatrixRotate(PI/2.0f, 0.0f, 0.0f, 1.0f));
 #else

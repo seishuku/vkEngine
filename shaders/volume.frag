@@ -95,7 +95,7 @@ vec3 hsv2rgb(vec3 c)
     return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
 }
 
-float ShadowPCF(int cascade, vec3 pos)
+float ShadowPCF(int cascade, vec3 pos, float ign)
 {
 	const mat4 biasMat = mat4( 
 		0.5, 0.0, 0.0, 0.0,
@@ -106,6 +106,7 @@ float ShadowPCF(int cascade, vec3 pos)
 	vec4 projCoords=biasMat*lightMVP[cascade]*vec4(pos, 1.0);
 
 	projCoords.xyz/=projCoords.w;
+	vec2 jitter=(vec2(ign, fract(ign*0.61803398875))-0.5)/vec2(textureSize(shadowTex, 0));
 
 	float shadow=0.0;
 	int count=0;
@@ -115,7 +116,7 @@ float ShadowPCF(int cascade, vec3 pos)
 	{
 		for(int y=-range;y<range;y++)
 		{
-			shadow+=texture(shadowTex, vec4(projCoords.xy+delta*vec2(x, y), float(cascade), projCoords.z));
+			shadow+=texture(shadowTex, vec4(projCoords.xy+jitter+delta*vec2(x, y), float(cascade), projCoords.z));
 			count++;
 		}
 	}
@@ -129,7 +130,8 @@ float MiePhase(float cosTheta, float g)
     return (1.0+gSq)/pow(1.0-2.0*g*cosTheta+gSq, 1.5)/(4.0*3.1415926);
 }
 
-float CloudPhase(float cosTheta) {
+float CloudPhase(float cosTheta)
+{
     float forward=MiePhase(cosTheta, 0.8);
     float backward=MiePhase(cosTheta, -0.8);
     float isotropic=0.1;
@@ -146,7 +148,7 @@ void main()
 {
 	const float stepSize=0.01;
 
-	const vec3 eye=inverse(view)[3].xyz;
+	const vec3 eye=inverse(HMD*view)[3].xyz;
     const vec3 ro=eye/Scale;
     const vec3 rd=normalize(Position-eye);
 
@@ -186,7 +188,7 @@ void main()
 		vec4 val_color=vec4(hsv2rgb(vec3(density+fShift, 1.0, 1.0)), density);
 
 		// Apply scattering term
-		val_color.rgb*=lightColor.rgb*phase*mix(1.0, ShadowPCF(0, pos*Scale), 0.3);
+		val_color.rgb*=lightColor.rgb*phase*mix(1.0, ShadowPCF(0, pos*Scale, ign), 0.3);
 
 		Output.rgb+=(1.0-Output.a)*val_color.rgb*val_color.a;
 		Output.a+=(1.0-Output.a)*val_color.a;

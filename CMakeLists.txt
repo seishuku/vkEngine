@@ -52,6 +52,7 @@ set(PROJECT_SOURCES
 	"pipelines/line.c"
 	"pipelines/linegraph.c"
 	"pipelines/postprocess/bloom.c"
+	"pipelines/postprocess/summed_area.c"
 	"pipelines/shadow.c"
 	"pipelines/skybox.c"
 	"pipelines/sphere.c"

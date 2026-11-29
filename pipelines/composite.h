@@ -8,6 +8,7 @@ extern VkuImage_t colorResolve[2];
 extern VkRenderPass compositeRenderPass;
 
 bool CreateCompositePipeline(void);
+bool Composite_CreateUI(void);
 void CreateCompositeFramebuffers(uint32_t eye);
 void DestroyCompositeFramebuffers(void);
 void DestroyComposite(void);

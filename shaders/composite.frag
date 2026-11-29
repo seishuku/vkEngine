@@ -51,6 +51,7 @@ layout(binding=6) readonly buffer LightShadowBuffer
 };
 
 layout(binding=7) uniform sampler2DArrayShadow lightShadowTex;
+layout(binding=8) uniform sampler2D summedArea;
 
 layout(push_constant) uniform PC
 {
@@ -60,7 +61,7 @@ layout(push_constant) uniform PC
 
 layout(location=0) out vec4 Output;
 
-float ShadowPCF(int cascade, vec3 pos)
+float ShadowPCF(int cascade, vec3 pos, float ign)
 {
 	const mat4 biasMat = mat4( 
 		0.5, 0.0, 0.0, 0.0,
@@ -74,12 +75,13 @@ float ShadowPCF(int cascade, vec3 pos)
 	const int range=1;
 
 	projCoords.xyz/=projCoords.w;
+	vec2 jitter=(vec2(ign, fract(ign*0.61803398875))-0.5)/vec2(textureSize(shadowTex, 0));
 	
 	for(int x=-range;x<range;x++)
 	{
 		for(int y=-range;y<range;y++)
 		{
-			shadow+=texture(shadowTex, vec4(projCoords.xy+delta*vec2(x, y), cascade, projCoords.z));
+			shadow+=texture(shadowTex, vec4(projCoords.xy+jitter+delta*vec2(x, y), cascade, projCoords.z));
 		}
 	}
 
@@ -101,7 +103,7 @@ float IGN(vec2 pixel, uint frame)
 float volumetricLightScattering(const vec3 lightPos, const vec3 rayOrigin, const vec3 rayEnd, const float ign)
 {
 	const float g=0.76, mieCoefficient=0.3;
-	const int numSteps=8;
+	const int numSteps=2;
 	const float fNumSteps=1.0/float(numSteps);
 	const vec3 rayVector=rayEnd-rayOrigin;
 	const float rayLength=length(rayVector);
@@ -117,7 +119,7 @@ float volumetricLightScattering(const vec3 lightPos, const vec3 rayOrigin, const
 
 	for(int i=0;i<numSteps;i++)
 	{
-		L+=ShadowPCF(0, rayPos)*scattering*lDecay;
+		L+=ShadowPCF(0, rayPos, ign)*scattering*lDecay;
 		lDecay*=decay;
 		rayPos.xyz+=rayStep;
 	}
@@ -136,9 +138,42 @@ float resolveDepth()
 	return d;
 }
 
-vec4 depth2World(const mat4 inverseProjection, const mat4 inverseCamera)
+vec4 SATFetch(ivec2 pixel, ivec2 size)
 {
-	const float depth=resolveDepth();
+	if(any(lessThan(pixel, ivec2(0))))
+		return vec4(0.0);
+
+	return texelFetch(summedArea, min(pixel, size-1), 0);
+}
+
+vec4 SATPrefix(vec2 boundary, ivec2 size)
+{
+	vec2 p=clamp(boundary, vec2(0.0), vec2(size));
+	ivec2 lo=ivec2(floor(p));
+	vec2 f=fract(p);
+	ivec2 base=lo-ivec2(1);
+	vec4 a=SATFetch(base, size);
+	vec4 b=SATFetch(base+ivec2(1, 0), size);
+	vec4 c=SATFetch(base+ivec2(0, 1), size);
+	vec4 d=SATFetch(base+ivec2(1, 1), size);
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+vec3 SATBoxBlur(vec2 center, vec2 radius, ivec2 size)
+{
+	vec2 lo=max(center-radius, vec2(0.0));
+	vec2 hi=min(center+radius, vec2(size));
+	float area=(hi.x-lo.x)*(hi.y-lo.y);
+
+	if(area<=0.0)
+		return vec3(0.0);
+
+	vec4 sum=SATPrefix(hi, size)-SATPrefix(vec2(lo.x, hi.y), size)-SATPrefix(vec2(hi.x, lo.y), size)+SATPrefix(lo, size);
+	return sum.rgb/area;
+}
+
+vec4 depth2World(const mat4 inverseProjection, const mat4 inverseCamera, const float depth)
+{
 	// The skybox at infinity means we need to clamp depth to avoid division by zero.
 	// (should actually be zNear/"world scale", but whatever)
 	const float viewZ=max(depth, 0.00009);
@@ -160,7 +195,7 @@ int SelectLightShadowFace(const vec3 direction)
 	return (direction.z>=0.0)?4:5;
 }
 
-float LightShadow(const Light light, const vec3 position)
+float LightShadow(const Light light, const vec3 position, float ign)
 {
 	ivec3 size=textureSize(lightShadowTex, 0);
 	vec3 lightToPosition=position-light.position;
@@ -181,12 +216,13 @@ float LightShadow(const Light light, const vec3 position)
 	vec4 coords=biasMat*lightShadowMatrix[layer]*vec4(offsetPosition, 1.0);
 	vec3 projCoords=coords.xyz/coords.w;
 	vec2 delta=1.0/vec2(size.xy);
+	vec2 jitter=(vec2(ign, fract(ign*0.61803398875))-0.5)/vec2(size.xy);
 	float shadow=0.0;
 
 	for(int x=-1;x<=1;x++)
 	{
 		for(int y=-1;y<=1;y++)
-			shadow+=texture(lightShadowTex, vec4(projCoords.xy+delta*vec2(x, y), float(layer), projCoords.z));
+			shadow+=texture(lightShadowTex, vec4(projCoords.xy+jitter+delta*vec2(x, y), float(layer), projCoords.z));
 	}
 
 	return shadow/9.0;
@@ -194,11 +230,11 @@ float LightShadow(const Light light, const vec3 position)
 
 float LightVolumeShadow(const Light light, const vec3 rayOrigin, const vec3 rayVector, const float ign)
 {
-	const int numSamples=8;
+	const int numSamples=2;
 	float rayLengthSq=dot(rayVector, rayVector);
 
 	if(rayLengthSq<=0.000001)
-		return LightShadow(light, rayOrigin);
+		return LightShadow(light, rayOrigin, ign);
 
 	float lightRange=1.0/light.radius;
 	// The radial falloff drops below roughly 1% beyond this distance.
@@ -240,7 +276,7 @@ float LightVolumeShadow(const Light light, const vec3 rayOrigin, const vec3 rayV
 			weight*=spot;
 		}
 
-		weightedVisibility+=weight*LightShadow(light, samplePosition);
+		weightedVisibility+=weight*LightShadow(light, samplePosition, ign);
 		totalWeight+=weight;
 	}
 
@@ -342,6 +378,11 @@ vec3 LightVolumes(const vec3 rayOrigin, const vec3 rayEnd, const float ign)
 	return result;
 }
 
+const float uFocusDistance=110.0;
+const float uMaxBlurRadius=4.0;
+const float uDofStrength=1.0;
+const float uFocusRange=1.0;
+
 void main(void)
 {
 	mat4 inverseProjection=inverse(projection);
@@ -349,8 +390,23 @@ void main(void)
 	vec3 ro=inverseCamera[3].xyz;
 	float ign=IGN(gl_FragCoord.xy, uFrame);
 
-	vec4 worldPos=depth2World(inverseProjection, inverseCamera);
-    vec4 sceneColor=texture(original, UV)+texture(blur, UV);
+	float depth=resolveDepth();
+	vec4 worldPos=depth2World(inverseProjection, inverseCamera, depth);
+
+	float circleOfConfusion=0.0;
+
+	if(depth>0.0)
+	{
+		float viewDepth=abs(projection[3].z)/depth;
+		float distanceOutsideFocus=max(abs(viewDepth-uFocusDistance)-uFocusDistance*clamp(uFocusRange, 0.0, 1.0), 0.0);
+		circleOfConfusion=clamp(distanceOutsideFocus/max(viewDepth, uFocusDistance), 0.0, 1.0)*uMaxBlurRadius;
+	}
+
+	circleOfConfusion*=uDofStrength;
+	ivec2 satSize=textureSize(summedArea, 0);
+	vec2 satScale=vec2(satSize)/vec2(uWidth, uHeight);
+	vec3 dofBlurred=SATBoxBlur(gl_FragCoord.xy*satScale, (circleOfConfusion+0.5)*satScale, satSize);
+	vec4 sceneColor=vec4(mix(texture(original, UV).rgb, dofBlurred, smoothstep(0.0, 0.5, circleOfConfusion)), 1.0)+texture(blur, UV);
 	sceneColor.rgb+=LightVolumes(ro, worldPos.xyz, ign);
 
 	vec3 lightVolume=volumetricLightScattering(lightDirection.xyz, ro, worldPos.xyz, ign)*lightColor.xyz;

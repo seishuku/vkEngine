@@ -76,6 +76,11 @@ layout (binding=8) uniform sampler2DArrayShadow TexLightShadow;
 
 layout (location=0) out vec4 Output;
 
+float IGN(vec2 pixel)
+{
+	return fract(52.9829189*fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
 void SelectCascade(float viewDepth, out int cascadeIndex, out float blend)
 {
 	cascadeIndex=NUM_CASCADES-1;
@@ -100,7 +105,7 @@ void SelectCascade(float viewDepth, out int cascadeIndex, out float blend)
 	}
 }
 
-float ShadowPCF(const int cascade)
+float ShadowPCF(const int cascade, float ign)
 {
 	vec2 delta=(lightDirection.w*500.0)*(1.0/vec2(textureSize(TexShadow, 0)));
 
@@ -109,12 +114,13 @@ float ShadowPCF(const int cascade)
 	int range=5/(cascade+1); // Reduce samples for higher cascades, not sure if I like this
 
 	vec3 projCoords=iShadow[cascade].xyz/iShadow[cascade].w;
+	vec2 jitter=(vec2(ign, fract(ign*0.61803398875))-0.5)/vec2(textureSize(TexShadow, 0));
 	
 	for(int x=-range;x<range;x++)
 	{
 		for(int y=-range;y<range;y++)
 		{
-			shadow+=texture(TexShadow, vec4(projCoords.xy+delta*vec2(x, y), float(cascade), projCoords.z));
+			shadow+=texture(TexShadow, vec4(projCoords.xy+jitter+delta*vec2(x, y), float(cascade), projCoords.z));
 			count++;
 		}
 	}
@@ -137,7 +143,7 @@ int SelectFace(const vec3 direction)
 	return (direction.z>=0.0)?4:5;
 }
 
-float LightShadow(const Light light, const vec3 position, const vec3 geometricNormal)
+float LightShadow(const Light light, const vec3 position, const vec3 geometricNormal, float ign)
 {
 	const mat4 biasMat=mat4(
 		0.5, 0.0, 0.0, 0.0,
@@ -157,19 +163,20 @@ float LightShadow(const Light light, const vec3 position, const vec3 geometricNo
 	vec3 projCoords=coords.xyz/coords.w;
 
 	vec2 delta=1.0/vec2(size.xy);
+	vec2 jitter=(vec2(ign, fract(ign*0.61803398875))-0.5)/vec2(size.xy);
 	float shadow=0.0;
 
 	for(int x=-1;x<=1;x++)
 	{
 		for(int y=-1;y<=1;y++)
-			shadow+=texture(TexLightShadow, vec4(projCoords.xy+delta*vec2(x, y), float(layer), projCoords.z));
+			shadow+=texture(TexLightShadow, vec4(projCoords.xy+jitter+delta*vec2(x, y), float(layer), projCoords.z));
 	}
 
 	return shadow/9.0f;
 }
 
 // What the point and spot lights add to a surface. position is in world space, n is the normal map's normal, geometricNormal is the surface's normal.
-vec3 Lights(const vec3 position, const vec3 n, const vec3 geometricNormal)
+vec3 Lights(const vec3 position, const vec3 n, const vec3 geometricNormal, float ign)
 {
 	vec3 result=vec3(0.0);
 
@@ -205,7 +212,7 @@ vec3 Lights(const vec3 position, const vec3 n, const vec3 geometricNormal)
 		}
 
 		if(light.shadowSlot>=0&&attenuation>0.0)
-			attenuation*=LightShadow(light, position, geometricNormal);
+			attenuation*=LightShadow(light, position, geometricNormal, ign);
 
 		result+=light.Kd.rgb*(lambert*attenuation);
 	}
@@ -218,20 +225,21 @@ void main()
 	vec4 BaseTex=texture(TexBase, iUV);
 	vec3 NormalTex=texture(TexNormal, iUV).xyz*2.0-1.0;
 	vec3 n=normalize(iTangent*NormalTex);
+	float ign=IGN(gl_FragCoord.xy);
 
 	int cascade;
 	float blend;
 	SelectCascade(iViewDepth, cascade, blend);
 
-	float shadow0=ShadowPCF(cascade);
+	float shadow0=ShadowPCF(cascade, ign);
 	float shadow=shadow0;
 
 	if(blend>0.0&&cascade<NUM_CASCADES-1)
-		shadow=mix(shadow0, ShadowPCF(cascade+1), blend);
+		shadow=mix(shadow0, ShadowPCF(cascade+1, ign), blend);
 
 	vec3 lit=lightColor.xyz*max(0.01, dot(n, lightDirection.xyz)*shadow);
 
-	lit+=Lights(iPosition, n, normalize(iTangent[2]));
+	lit+=Lights(iPosition, n, normalize(iTangent[2]), ign);
 
 	Output=vec4(BaseTex.xyz*lit, 1.0);
 }
