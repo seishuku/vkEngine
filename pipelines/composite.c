@@ -240,7 +240,6 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 	{
 		uint32_t uSize[2];
 		uint32_t uSamples, uFrame;
-		float uFocusDistance, uMaxBlurRadius, uDofStrength, uFocusRange;
 	} PC;
 
 	PC.uSize[0]=config.renderWidth;
@@ -248,7 +247,6 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 	PC.uSamples=config.msaaSamples;
 	PC.uFrame=uFrame++;
 
-	DBGPRINTF(DEBUG_INFO, "Focus dist: %0.3f Blur Radius: %0.3f Dof strength: %0.3f Focus range: %0.3f\r     ", PC.uFocusDistance, PC.uMaxBlurRadius, PC.uDofStrength, PC.uFocusRange);
 #ifdef ANDROID
 	matrix mvp=MatrixMult(MatrixScale(1.0f, -1.0f, 1.0f), MatrixRotate(PI/2.0f, 0.0f, 0.0f, 1.0f));
 #else
