@@ -13,6 +13,7 @@
 #define ANIM_MAX_PALETTE		(ANIM_MAX_ANIMATORS*32)
 #define ANIM_MAX_POSTPOSE_PROC	8
 #define ANIM_MAX_FRAME_EVENT	8
+#define ANIM_MAX_BONE_QUERY		8
 
 // Crossfade time in seconds when the clip changes
 #define ANIM_BLEND_TIME			0.2f
@@ -98,5 +99,36 @@ void Animator_AddPostPose(Animator_t *animator, AnimatorPostPoseFunc_t callback,
 void Animator_ClearPostPose(Animator_t *animator);
 
 void Animation_Update(AnimationSystem_t *system, float dt, uint32_t frameIndex);
+
+// Bone query helper for finding a bone's position and orientation in world space after animation update
+// Usage:
+// 1. Fill in AnimatorHelper_Bone_t.boneName for each bone you want to query,
+//    and set AnimatorHelper_Bone_t.modelToWorld and AnimatorHelper_Bone_t.modelOrientation to
+//    the model's current world transform and orientation before calling Animation_Update.
+//    Assign the AnimatorHelper_FindBonePosition function to the animator's post pose callback list before calling Animation_Update.
+// 2. Call Animation_Update.
+// 3. After Animation_Update, the AnimatorHelper_Bone_t.position and AnimatorHelper_Bone_t.orientation fields
+//    will contain the bone's position and orientation in world space, and AnimatorHelper_Bone_t.found will
+//    indicate whether the bone was found in the model.
+typedef struct
+{
+    const char *boneName;	// Bone name to query after animation update
+
+	matrix modelToWorld;	// Refresh before Animation_Update each frame
+	vec4 modelOrientation;	// Refresh before Animation_Update each frame
+
+	vec3 position;			// Output bone position in world space
+	vec4 orientation;		// Output bone orientation
+    bool found;				// Output bone found in model and position/orientation is valid
+} AnimatorHelper_Bone_t;
+
+// Userdata for AnimatorHelper_FindBonePosition
+typedef struct
+{
+	uint32_t numBoneQuery;
+	AnimatorHelper_Bone_t boneQuery[ANIM_MAX_BONE_QUERY];
+} AnimatorHelper_BoneQuery_t;
+
+void AnimatorHelper_FindBonePosition(Animator_t *animator, BAnim_BoneFrame_t *pose, float dt, void *userData);
 
 #endif

@@ -392,3 +392,38 @@ void Animation_Update(AnimationSystem_t *system, float dt, uint32_t frameIndex)
 			animator->onFinish(animator, animator->onFinishUserData);
 	}
 }
+
+void AnimatorHelper_FindBonePosition(Animator_t *animator, BAnim_BoneFrame_t *pose, float dt, void *userData)
+{
+    (void)dt;
+    AnimatorHelper_BoneQuery_t *query=userData;
+    const BModel_t *model=animator->model;
+    matrix world[ANIM_MAX_BONE];
+
+	if(!animator||!pose||!query||!model||model->numBone==0||model->numBone>ANIM_MAX_BONE||query->numBoneQuery>ANIM_MAX_BONE_QUERY)
+		return;
+
+	for(uint32_t n=0;n<query->numBoneQuery;n++)
+	{
+		query->boneQuery[n].found=false;
+
+		for(uint32_t i=0;i<model->numBone;i++)
+		{
+			matrix local=MatrixMult(QuatToMatrix(pose[i].orientation), MatrixTranslatev(pose[i].position));
+			int32_t parent=model->bone[i].parent;
+
+			world[i]=parent>=0?MatrixMult(local, world[parent]):local;
+
+			if(strcmp(model->bone[i].name, query->boneQuery[n].boneName)==0)
+			{
+				matrix boneToWorld=MatrixMult(world[i], query->boneQuery[n].modelToWorld);
+
+				query->boneQuery[n].position=Matrix4x4MultVec3(Vec3b(0.0f), boneToWorld);
+				query->boneQuery[n].orientation=QuatMultiply(query->boneQuery[n].modelOrientation, MatrixToQuat(world[i]));
+				query->boneQuery[n].found=true;
+
+				break;
+			}
+		}
+	}
+}
