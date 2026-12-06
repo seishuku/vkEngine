@@ -5,6 +5,7 @@
 #include <string.h>
 #include <float.h>
 #include "audio/audio.h"
+#include "audio/acoustics.h"
 #include "audio/music.h"
 #include "audio/sfx.h"
 #include "camera/camera.h"
@@ -137,8 +138,30 @@ typedef struct
 {
 	uint32_t index;
 	float deltaTime;
+	bool playAcousticTest;
 } PhysicsJob_t;
 static PhysicsJob_t physicsJob;
+
+#define MAX_TRACKED_ACOUSTIC_SAMPLES 128
+#define ACOUSTIC_LISTENER_REFRESH_INTERVAL 0.1
+#define ACOUSTIC_PERIODIC_REFRESH_INTERVAL 0.5
+#define ACOUSTIC_LISTENER_MOVE_THRESHOLD_SQUARED 0.25f
+
+typedef struct
+{
+	bool active;
+	AudioAcousticHandle_t handle;
+	vec3 source;
+	vec3 sourceOffset;
+	const RigidBody_t *sourceBody;
+	double nextRefreshAt;
+	double nextPeriodicRefreshAt;
+	vec3 lastSource;
+	vec3 lastListener;
+} TrackedAcousticSample_t;
+
+static AudioAcousticHandle_t acousticDebugHandle={ .channel=UINT32_MAX, .generation=0 };
+static TrackedAcousticSample_t trackedAcousticSamples[MAX_TRACKED_ACOUSTIC_SAMPLES];
 //////
 
 // UI Stuff
@@ -170,6 +193,124 @@ bool pausePhysics=false;
 
 Camera_t enemy[NUM_ENEMY];
 Enemy_t enemyAI[NUM_ENEMY];
+
+static const RigidBody_t *GetAcousticListenerBody(void)
+{
+	if(camera.mode==CAMERA_MODE_CHARACTER)
+		return camera.orbitDistance<=1.0e-3f?&character.body:NULL;
+
+	return &camera.body;
+}
+
+static void TrackAcousticSample(const AudioAcousticHandle_t handle, Sample_t *sample, const vec3 source, const RigidBody_t *sourceBody, const vec3 listener)
+{
+	if(handle.channel==UINT32_MAX||sample==NULL||sample->length==0)
+		return;
+
+	const double now=GetClock();
+	TrackedAcousticSample_t *tracked=NULL;
+
+	for(uint32_t i=0;i<MAX_TRACKED_ACOUSTIC_SAMPLES;i++)
+	{
+		if(trackedAcousticSamples[i].active&&!Audio_IsAcousticHandleActive(trackedAcousticSamples[i].handle))
+			trackedAcousticSamples[i].active=false;
+
+		if(!trackedAcousticSamples[i].active)
+		{
+			tracked=&trackedAcousticSamples[i];
+			break;
+		}
+	}
+
+	if(tracked==NULL)
+	{
+		DBGPRINTF(DEBUG_WARNING, "Audio: No free acoustic tracking slots.\n");
+		return;
+	}
+
+	*tracked=(TrackedAcousticSample_t)
+	{
+		.active=true,
+		.handle=handle,
+		.source=source,
+		.sourceOffset=sourceBody?QuatRotate(QuatInverse(sourceBody->orientation), Vec3_Subv(source, sourceBody->position)):Vec3b(0.0f),
+		.sourceBody=sourceBody,
+		.nextRefreshAt=now+ACOUSTIC_LISTENER_REFRESH_INTERVAL,
+		.nextPeriodicRefreshAt=now+ACOUSTIC_PERIODIC_REFRESH_INTERVAL,
+		.lastSource=source,
+		.lastListener=listener
+	};
+}
+
+static const RigidBody_t *GetTrackedAcousticSourceBody(const RigidBody_t *sourceBody)
+{
+	if(sourceBody==NULL)
+		return NULL;
+
+	for(uint32_t i=0;i<entityList.entityCount;i++)
+	{
+		if(entityList.entities[i].body==sourceBody&&!entityList.entities[i].remove)
+			return sourceBody;
+	}
+
+	return NULL;
+}
+
+static void UpdateTrackedAcousticSamples(const vec3 listener)
+{
+	const double now=GetClock();
+
+	for(uint32_t i=0;i<MAX_TRACKED_ACOUSTIC_SAMPLES;i++)
+	{
+		TrackedAcousticSample_t *tracked=&trackedAcousticSamples[i];
+
+		if(!tracked->active)
+			continue;
+
+		if(!Audio_IsAcousticHandleActive(tracked->handle))
+		{
+			tracked->active=false;
+			continue;
+		}
+
+		if(now<tracked->nextRefreshAt)
+			continue;
+
+		tracked->nextRefreshAt=now+ACOUSTIC_LISTENER_REFRESH_INTERVAL;
+
+		const RigidBody_t *sourceBody=GetTrackedAcousticSourceBody(tracked->sourceBody);
+
+		if(sourceBody)
+			tracked->source=Vec3_Addv(sourceBody->position, QuatRotate(sourceBody->orientation, tracked->sourceOffset));
+
+		const vec3 sourceDelta=Vec3_Subv(tracked->source, tracked->lastSource);
+		const float sourceMoveSquared=Vec3_Dot(sourceDelta, sourceDelta);
+		const vec3 listenerDelta=Vec3_Subv(listener, tracked->lastListener);
+		const float listenerMoveSquared=Vec3_Dot(listenerDelta, listenerDelta);
+
+		if(sourceMoveSquared<ACOUSTIC_LISTENER_MOVE_THRESHOLD_SQUARED&&listenerMoveSquared<ACOUSTIC_LISTENER_MOVE_THRESHOLD_SQUARED&&now<tracked->nextPeriodicRefreshAt)
+			continue;
+
+		AudioAcousticResponse_t response;
+		Audio_UpdateSampleAcoustic(tracked->handle, tracked->source, listener, &bvh, &entityList, sourceBody, GetAcousticListenerBody(), &response);
+
+		tracked->lastSource=tracked->source;
+		tracked->lastListener=listener;
+		tracked->nextPeriodicRefreshAt=now+ACOUSTIC_PERIODIC_REFRESH_INTERVAL;
+	}
+}
+
+static void PlayAcousticSample(Sample_t *sample, const vec3 source, const RigidBody_t *sourceBody)
+{
+	AudioAcousticResponse_t response;
+	const vec3 listener=camera.body.position;
+	const AudioAcousticHandle_t handle=Audio_PlaySampleAcousticTracked(sample, false, 1.0f, source, listener, &bvh, &entityList, sourceBody, GetAcousticListenerBody(), &response);
+
+	if(handle.channel==UINT32_MAX)
+		return;
+
+	TrackAcousticSample(handle, sample, source, sourceBody, listener);
+}
 
 uint32_t fighterTexture[NUM_ENEMY+1]={ 0 };
 int32_t enemyView=-1;
@@ -1568,6 +1709,7 @@ void Thread_Physics(void *arg)
 				EntityList_Rebuild(&entityList);
 
 				BVH_Build(&bvh, &entityList);
+				UpdateTrackedAcousticSamples(camera.body.position);
 
 #if 1
 				// Fire "laser beam"
@@ -1576,7 +1718,7 @@ void Thread_Physics(void *arg)
 					const float laserRange=10000000000.0f;
 					BVHRayHit_t hit;
 
-					if(BVH_Raycast(&bvh, &entityList, camera.body.position, camera.forward, laserRange, NULL, &hit)&&hit.distance>0.0f)
+					if(BVH_Raycast(&bvh, &entityList, Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius)), camera.forward, laserRange, NULL, &hit)&&hit.distance>0.0f)
 					{
 						// Directional impulse
 						const float impulseStrength=2.0f;
@@ -1593,7 +1735,7 @@ void Thread_Physics(void *arg)
 						{
 							fxCooldown=fxCooldownTime;
 
-							Audio_PlaySample(&AssetManager_GetAsset(assets, RandRange(SOUND_EXPLODE1, SOUND_EXPLODE3))->sound, false, 1.0f, hit.point);
+							PlayAcousticSample(&AssetManager_GetAsset(assets, RandRange(SOUND_EXPLODE1, SOUND_EXPLODE3))->sound, hit.point, hit.entity->body);
 
 							ParticleSystem_AddEmitter(
 							    &particleSystem,
@@ -1698,10 +1840,11 @@ void Thread_Physics(void *arg)
 		);
 	}
 
-    handBone[0].modelToWorld=CharacterTransform(&character.body);
-    handBone[0].modelOrientation=character.body.orientation;
-    handBone[1].modelToWorld=CharacterTransform(&character.body);
-    handBone[1].modelOrientation=character.body.orientation;
+	if(job->playAcousticTest)
+	{
+		const vec3 source=Vec3(-47.5f, -38.5f, -70.0f);
+		PlayAcousticSample(&AssetManager_GetAsset(assets, SOUND_EXPLODE1)->sound, source, NULL);
+	}
 
     Animation_Update(&animationSystem, frameDt, index);
 
@@ -1746,6 +1889,7 @@ static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 void Render(void)
 {
 	static uint32_t index=0, imageIndex[3]={ 0, 0, 0 };
+	static bool acousticTestKeyWasPressed=false;
 
 	Input_Update();
 	ClientNetwork_Update(GetClock(), fTimeStep);
@@ -1754,6 +1898,9 @@ void Render(void)
 
 	physicsJob.index=index;
 	physicsJob.deltaTime=frameDt;
+	const bool acousticTestKeyPressed=Input_IsKeyPressed(KB_F9);
+	physicsJob.playAcousticTest=acousticTestKeyPressed&&!acousticTestKeyWasPressed;
+	acousticTestKeyWasPressed=acousticTestKeyPressed;
 	Thread_AddJob(&threadPhysics, Thread_Physics, &physicsJob);
 
 	//FluidStep();

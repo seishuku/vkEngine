@@ -304,8 +304,9 @@ typedef struct
 {
 	vec3 origin, direction;
 	float best;
-	const RigidBody_t *ignore;
+	const RigidBody_t *ignoreA, *ignoreB;
 	Entity_t *entity;
+	vec3 normal;
 } BVHRayQuery_t;
 
 typedef struct
@@ -351,11 +352,64 @@ static bool RayAABBIntersect(const vec3 origin, const vec3 direction, const aabb
 	return true;
 }
 
+static vec3 RayHitNormal(const RigidBody_t *body, const vec3 point)
+{
+	vec3 normal=Vec3b(0.0f);
+
+	switch(body->type)
+	{
+		case RIGIDBODY_SPHERE:
+			normal=Vec3_Subv(point, body->position);
+			break;
+
+		case RIGIDBODY_CAPSULE:
+		{
+			vec3 axis=QuatRotate(body->orientation, Vec3(0.0f, 1.0f, 0.0f));
+			Vec3_Normalize(&axis);
+
+			const float axial=clampf(Vec3_Dot(Vec3_Subv(point, body->position), axis), -body->radiusHeight.y, body->radiusHeight.y);
+			const vec3 closestPoint=Vec3_Addv(body->position, Vec3_Muls(axis, axial));
+			normal=Vec3_Subv(point, closestPoint);
+			break;
+		}
+
+		case RIGIDBODY_OBB:
+		{
+			const vec3 localPoint=QuatRotate(QuatInverse(body->orientation), Vec3_Subv(point, body->position));
+			const float faceDistance[3]=
+			{
+				fabsf(fabsf(localPoint.x)-body->size.x),
+				fabsf(fabsf(localPoint.y)-body->size.y),
+				fabsf(fabsf(localPoint.z)-body->size.z)
+			};
+
+			uint32_t axis=0;
+			if(faceDistance[1]<faceDistance[axis])
+				axis=1;
+			if(faceDistance[2]<faceDistance[axis])
+				axis=2;
+
+			vec3 localNormal=Vec3b(0.0f);
+			localNormal.v[axis]=localPoint.v[axis]>=0.0f?1.0f:-1.0f;
+			normal=QuatRotate(body->orientation, localNormal);
+			break;
+		}
+
+		default:
+			break;
+	}
+
+	if(Vec3_LengthSq(normal)>FLT_EPSILON)
+		Vec3_Normalize(&normal);
+
+	return normal;
+}
+
 static void RayQueryEntity(BVHRayQuery_t *query, Entity_t *entity)
 {
 	const RigidBody_t *body=entity->body;
 
-	if(!body||body==query->ignore||entity->objectType==ENTITYOBJECTTYPE_PROJECTILE)
+	if(!body||body==query->ignoreA||body==query->ignoreB||entity->objectType==ENTITYOBJECTTYPE_PROJECTILE)
 		return;
 
 	float t=-1.0f;
@@ -382,10 +436,11 @@ static void RayQueryEntity(BVHRayQuery_t *query, Entity_t *entity)
 	{
 		query->best=t;
 		query->entity=entity;
+		query->normal=RayHitNormal(body, Vec3_Addv(query->origin, Vec3_Muls(query->direction, t)));
 	}
 }
 
-bool BVH_Raycast(BVH_t *bvh, EntityList_t *entityList, vec3 origin, vec3 direction, float maxDistance, const RigidBody_t *ignore, BVHRayHit_t *hit)
+bool BVH_RaycastIgnoreBodies(BVH_t *bvh, EntityList_t *entityList, vec3 origin, vec3 direction, float maxDistance, const RigidBody_t *ignoreA, const RigidBody_t *ignoreB, BVHRayHit_t *hit)
 {
 	if(bvh->numNodes==0||entityList->entityCount==0||maxDistance<0.0f)
 		return false;
@@ -399,7 +454,7 @@ bool BVH_Raycast(BVH_t *bvh, EntityList_t *entityList, vec3 origin, vec3 directi
 
 	stack[stackTop++]=(BVHRayStackObj_t) { 0, rootDistance };
 
-	BVHRayQuery_t query={ origin, direction, maxDistance, ignore, NULL };
+	BVHRayQuery_t query={ origin, direction, maxDistance, ignoreA, ignoreB, NULL, Vec3b(0.0f) };
 
 	while(stackTop>0)
 	{
@@ -447,7 +502,82 @@ bool BVH_Raycast(BVH_t *bvh, EntityList_t *entityList, vec3 origin, vec3 directi
 
 	hit->distance=query.best;
 	hit->point=Vec3_Addv(origin, Vec3_Muls(direction, query.best));
+	hit->normal=query.normal;
 	hit->entity=query.entity;
 
 	return true;
+}
+
+bool BVH_Raycast(BVH_t *bvh, EntityList_t *entityList, vec3 origin, vec3 direction, float maxDistance, const RigidBody_t *ignore, BVHRayHit_t *hit)
+{
+	return BVH_RaycastIgnoreBodies(bvh, entityList, origin, direction, maxDistance, ignore, NULL, hit);
+}
+
+bool BVH_PathTrace(BVH_t *bvh, EntityList_t *entityList, vec3 origin, vec3 direction, float maxDistance, const uint32_t maxBounces, const RigidBody_t *ignore, BVHPathTraceHitCallback_t onHit, BVHPathTraceMissCallback_t onMiss, void *userdata)
+{
+	if(bvh==NULL||entityList==NULL||!isfinite(maxDistance)||maxDistance<=0.0f||
+	   !isfinite(origin.x)||!isfinite(origin.y)||!isfinite(origin.z)||
+	   !isfinite(direction.x)||!isfinite(direction.y)||!isfinite(direction.z)||
+	   maxBounces>BVH_PATHTRACE_MAX_BOUNCES)
+		return false;
+
+	const float directionLength=Vec3_Length(direction);
+	if(!isfinite(directionLength)||directionLength<=FLT_EPSILON)
+		return false;
+
+	direction=Vec3_Muls(direction, 1.0f/directionLength);
+
+	const float rayOffset=1.0e-3f;
+	float pathLength=0.0f;
+	uint32_t bounce=0;
+
+	for(;;)
+	{
+		BVHRayHit_t hit;
+		if(!BVH_Raycast(bvh, entityList, origin, direction, maxDistance, ignore, &hit))
+		{
+			if(onMiss)
+			{
+				const BVHPathTraceMiss_t miss=
+				{
+					.origin=origin,
+					.direction=direction,
+					.pathLength=pathLength,
+					.remainingDistance=maxDistance,
+					.bounce=bounce
+				};
+				onMiss(&miss, userdata);
+			}
+
+			return true;
+		}
+
+		pathLength+=hit.distance;
+		const BVHPathTraceHit_t traceHit=
+		{
+			.origin=origin,
+			.direction=direction,
+			.pathLength=pathLength,
+			.bounce=bounce,
+			.hit=hit
+		};
+
+		if(onHit&&!onHit(&traceHit, userdata))
+			return true;
+
+		if(bounce>=maxBounces||Vec3_LengthSq(hit.normal)<=FLT_EPSILON)
+			return true;
+
+		const float remainingDistance=maxDistance-hit.distance-rayOffset;
+		if(remainingDistance<=0.0f)
+			return true;
+
+		direction=Vec3_Reflect(hit.normal, direction);
+		const float reflectedLength=Vec3_Normalize(&direction);
+		if(!isfinite(reflectedLength)||reflectedLength<=FLT_EPSILON)
+			return true;
+		origin=Vec3_Addv(hit.point, Vec3_Muls(direction, rayOffset));
+		maxDistance=remainingDistance;
+		bounce++;
+	}
 }

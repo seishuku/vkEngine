@@ -1022,6 +1022,223 @@
       "restitution": 0.8,
       "friction": 0.5,
       "sourceBoneIndex": null
+    },
+    {
+      "id": "id11",
+      "name": "Room_Wall1",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -30.5,
+        "y": -25,
+        "z": -70.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.5,
+        "y": 25,
+        "z": 29.5
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
+    },
+    {
+      "id": "id12",
+      "name": "Room_Wall2",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -99.5,
+        "y": -25,
+        "z": -70.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 0.5,
+        "y": 25,
+        "z": 29.5
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
+    },
+    {
+      "id": "id13",
+      "name": "Room_Ceiling",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -65,
+        "y": -0.5,
+        "z": -70
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 34,
+        "y": 0.5,
+        "z": 29
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
+    },
+    {
+      "id": "id14",
+      "name": "Room_Backwall",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -65,
+        "y": -25,
+        "z": -99.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 34,
+        "y": 25,
+        "z": 0.5
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
+    },
+    {
+      "id": "id15",
+      "name": "Room_Header",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -65,
+        "y": -14,
+        "z": -41.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 34,
+        "y": 13,
+        "z": 0.5
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
+    },
+    {
+      "id": "id16",
+      "name": "Room_DoorWall1",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -84,
+        "y": -38.5,
+        "z": -41.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 15,
+        "y": 11.5,
+        "z": 0.5
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
+    },
+    {
+      "id": "id17",
+      "name": "Room_DoorWall2",
+      "type": "RIGIDBODY_OBB",
+      "position": {
+        "x": -46,
+        "y": -38.5,
+        "z": -41.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "size": {
+        "x": 15,
+        "y": 11.5,
+        "z": 0.5
+      },
+      "radius": 0.5,
+      "radiusHeight": {
+        "radius": 0.3,
+        "halfHeight": 0.5
+      },
+      "mass": 1,
+      "inertia": 1,
+      "isStatic": true,
+      "restitution": 0.3,
+      "friction": 0.5,
+      "sourceBoneIndex": null
     }
   ],
   "constraints": [

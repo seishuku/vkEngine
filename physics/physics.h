@@ -28,6 +28,7 @@ typedef struct RigidBody_s
 
 	float restitution;
 	float friction;
+	vec3 acousticAbsorption; // Low/mid/high energy absorption coefficients in [0,1]; zero vector selects defaults.
 
 	RigidBodyType_e type;	// OBB, sphere, capsule
 	union

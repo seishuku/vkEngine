@@ -15,9 +15,8 @@ This is an on-going learning experience for me and for anyone else that can lear
 ---
 
 ## To-do (in no particular order):
-- Improve audio (needs pops/clicks fixed on Windows)
-- Improve physics (needs more refining, it doesn't pass a box stack very well)
-- Streamline post processing effects (WIP)
+- Experimental path traced audio. This may be redone, not sure if I like the direction it's going.
+- Improve physics? Box stack is better, but good enough?
 - Improve networking (this is better now, [server here](https://github.com/seishuku/vkEngineServer))
 - ???
 - Profit?
@@ -77,7 +76,7 @@ Where XXX.XXX.XXX.XXX is the remote IP.
 - Configurable rendering pipelines with embeddable SPIR-V binary shader code
 - Lighting and shadow-rendering systems
 - Skybox rendering
-- Bloom and post-processing infrastructure
+- Post-processing infrastructure, examples included are bloom and depth-of-field (SAT based)
 - Custom 3D model format with skeletal animation
 
 **Physics and Simulation**

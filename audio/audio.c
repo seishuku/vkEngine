@@ -6,12 +6,15 @@
 #include <float.h>
 #include <memory.h>
 #include "../system/system.h"
+#include "../system/threads.h"
 #include "../math/math.h"
 #include "../camera/camera.h"
 #include "../utils/spatialhash.h"
 #include "qoa.h"
 #include "dsp.h"
 #include "audio.h"
+#include "acoustics.h"
+#include "acoustic_mixer.h"
 
 float audioTime=0.0;
 
@@ -37,6 +40,7 @@ struct
 static float hannWindow[MAX_HRIR_SAMPLES]={ 0 };
 
 #define MAX_CHANNELS 128
+#define AUDIO_ACOUSTIC_UPDATE_QUEUE_SIZE 32
 
 typedef struct
 {
@@ -45,17 +49,37 @@ typedef struct
 	bool looping;
 
 	float volume;
+	float directGain;
+	uint32_t generation;
+	uint64_t elapsedSamples;
+	bool tailComplete;
+	AcousticMixerState_t acoustics;
 
 	vec3 xyz;
 
 	int16_t FIRKernel[2*MAX_HRIR_SAMPLES];
 } Channel_t;
 
+typedef struct
+{
+	uint32_t channel;
+	uint32_t generation;
+	AudioAcousticResponse_t response;
+} AcousticUpdate_t;
+
 static Channel_t channels[MAX_CHANNELS];
+static uint32_t channelGenerations[MAX_CHANNELS];
+static uint32_t activeChannelGenerations[MAX_CHANNELS];
+static AcousticUpdate_t acousticUpdateQueue[AUDIO_ACOUSTIC_UPDATE_QUEUE_SIZE];
+static uint32_t acousticUpdateReadIndex=0;
+static uint32_t acousticUpdateWriteIndex=0;
+static mtx_t acousticMutex;
+static bool acousticMutexInitialized=false;
 
 // Temp audio buffers for HRTF convolve
 static int16_t preConvolve[MAX_AUDIO_SAMPLES+(MAX_HRIR_SAMPLES*2)];
 static int16_t postConvole[2*(MAX_AUDIO_SAMPLES+MAX_HRIR_SAMPLES)];
+static int16_t reflectionFIRKernel[2*MAX_HRIR_SAMPLES];
 
 // Streaming audio
 static struct
@@ -133,21 +157,11 @@ static void BuildTriangleCentroids(void)
     }
 }
 
-// Naive HRIR sample interpolation, takes world-space position as input.
 // HRIR samples are taken as float, but interpolated output is int16.
 // TODO: More optimization?
-static void HRIRInterpolate(vec3 xyz, int16_t *FIRKernel)
+static void HRIRInterpolateDirection(const vec3 direction, const float falloffDist, int16_t *FIRKernel)
 {
-	// Sound distance drop-off constant, this is the radius of the hearable range
-	const float invRadius=1.0f/listenerRadius;
-
-	// Calculate relative position of the sound source to the camera
-	const vec3 relPosition=Vec3_Subv(xyz, listenerPosition);
-	vec3 localPosition=Matrix3x3MultVec3(relPosition, listenerModelView);
-
-	// Calculate distance fall-off
-	float falloffDist=fmaxf(0.0f, 1.0f-Vec3_Length(Vec3_Muls(relPosition, invRadius)));
-
+	vec3 localPosition=Matrix3x3MultVec3(direction, listenerModelView);
 	Vec3_Normalize(&localPosition);
 
 	// Find the closest triangle centroid to the local position
@@ -166,7 +180,7 @@ static void HRIRInterpolate(vec3 xyz, int16_t *FIRKernel)
 		}
 	}
 
-	if(triangleIndex<0&&(3*triangleIndex)>=HRIRSphere.numIndex)
+	if(triangleIndex<0||(3*triangleIndex)>=HRIRSphere.numIndex)
 		return;
 
 	// Debugging, push the point into a list to visualize which triangle is being used for interpolation
@@ -201,6 +215,13 @@ static void HRIRInterpolate(vec3 xyz, int16_t *FIRKernel)
 		FIRKernel[2*rev+0]=(int16_t)clampf(final*Vec3_Dot(left, coords)*INT16_MAX, INT16_MIN, INT16_MAX);
 		FIRKernel[2*rev+1]=(int16_t)clampf(final*Vec3_Dot(right, coords)*INT16_MAX, INT16_MIN, INT16_MAX);
 	}
+}
+
+static void HRIRInterpolate(vec3 xyz, int16_t *FIRKernel)
+{
+	const vec3 relPosition=Vec3_Subv(xyz, listenerPosition);
+	const float falloffDist=fmaxf(0.0f, 1.0f-Vec3_Length(Vec3_Muls(relPosition, 1.0f/listenerRadius)));
+	HRIRInterpolateDirection(relPosition, falloffDist, FIRKernel);
 }
 
 // Integer audio convolution, kernel must be reversed
@@ -256,10 +277,115 @@ static void MixAudio(int16_t *restrict dst, const int16_t *restrict src, const s
 	}
 }
 
+static void MixHRTFReflection(const Sample_t *sample, const bool looping, const float volume, AcousticMixerReflection_t *reflection, int16_t *output, const size_t length, const uint64_t playbackTime)
+{
+	const size_t outputOffset=playbackTime<reflection->delaySamples?(size_t)(reflection->delaySamples-playbackTime):0;
+	if(outputOffset>=length)
+		return;
+
+	uint64_t sourceIndex=playbackTime+outputOffset-reflection->delaySamples;
+	if(!looping&&sourceIndex>=sample->length)
+		return;
+
+	const size_t kernelLength=HRIRSphere.sampleLength;
+	if(kernelLength==0)
+		return;
+
+	HRIRInterpolateDirection(reflection->arrivalDirection, 1.0f, reflectionFIRKernel);
+	for(size_t blockOffset=0;blockOffset<length-outputOffset;)
+	{
+		size_t blockLength=length-outputOffset-blockOffset;
+		if(blockLength>MAX_AUDIO_SAMPLES)
+			blockLength=MAX_AUDIO_SAMPLES;
+		const size_t inputLength=blockLength+2*kernelLength;
+		memset(preConvolve, 0, sizeof(preConvolve));
+
+		for(size_t i=0;i<inputLength;i++)
+		{
+			uint64_t sampleIndex=sourceIndex+i;
+			if(looping)
+				sampleIndex%=sample->length;
+			else if(sampleIndex>=sample->length)
+				continue;
+
+			preConvolve[i]=sample->data[sampleIndex];
+		}
+
+		Convolve(preConvolve, postConvole, blockLength, reflectionFIRKernel, kernelLength);
+		for(size_t i=0;i<blockLength;i++)
+		{
+			const size_t outputIndex=2*(outputOffset+blockOffset+i);
+			const float left=AcousticMixer_FilterReflectionBands((float)postConvole[2*i],
+			                                                     &reflection->filterLow[0],
+			                                                     &reflection->filterBelowHigh[0],
+			                                                     reflection->bandGain);
+			const float right=AcousticMixer_FilterReflectionBands((float)postConvole[2*i+1],
+			                                                      &reflection->filterLow[1],
+			                                                      &reflection->filterBelowHigh[1],
+			                                                      reflection->bandGain);
+			output[outputIndex+0]=(int16_t)bitwiseClamp32((int32_t)output[outputIndex+0]+(int32_t)(left*volume), INT16_MIN, INT16_MAX);
+			output[outputIndex+1]=(int16_t)bitwiseClamp32((int32_t)output[outputIndex+1]+(int32_t)(right*volume), INT16_MIN, INT16_MAX);
+		}
+
+		sourceIndex+=blockLength;
+		blockOffset+=blockLength;
+	}
+}
+
+static void ApplyPendingAcousticUpdates(void)
+{
+	if(!acousticMutexInitialized||mtx_trylock(&acousticMutex)!=thrd_success)
+		return;
+
+	while(acousticUpdateReadIndex!=acousticUpdateWriteIndex)
+	{
+		const AcousticUpdate_t *update=&acousticUpdateQueue[acousticUpdateReadIndex];
+		if(update->channel<MAX_CHANNELS&&
+		   channels[update->channel].sample!=NULL&&
+		   channels[update->channel].generation==update->generation)
+		{
+			channels[update->channel].xyz=update->response.source;
+			AcousticMixer_Configure(&channels[update->channel].acoustics, &update->response, listenerModelView);
+		}
+
+		acousticUpdateReadIndex=(acousticUpdateReadIndex+1)%AUDIO_ACOUSTIC_UPDATE_QUEUE_SIZE;
+	}
+
+	mtx_unlock(&acousticMutex);
+}
+
+static bool QueueAcousticUpdate(const AudioAcousticHandle_t handle, const AudioAcousticResponse_t *response)
+{
+	if(!acousticMutexInitialized||mtx_lock(&acousticMutex)!=thrd_success)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Audio: Failed to lock acoustic update queue.\n");
+		return false;
+	}
+
+	const uint32_t nextWriteIndex=(acousticUpdateWriteIndex+1)%AUDIO_ACOUSTIC_UPDATE_QUEUE_SIZE;
+	if(nextWriteIndex==acousticUpdateReadIndex)
+	{
+		mtx_unlock(&acousticMutex);
+		return false;
+	}
+
+	acousticUpdateQueue[acousticUpdateWriteIndex].channel=handle.channel;
+	acousticUpdateQueue[acousticUpdateWriteIndex].generation=handle.generation;
+	acousticUpdateQueue[acousticUpdateWriteIndex].response=*response;
+	acousticUpdateWriteIndex=nextWriteIndex;
+	mtx_unlock(&acousticMutex);
+	return true;
+}
+
+volatile uint32_t activeChannels=0;
+
 // Callback function for when audio driver needs more data.
 void Audio_FillBuffer(void *buffer, uint32_t length)
 {
+	activeChannels=0;
+
 	const double startTime=GetClock();
+	ApplyPendingAcousticUpdates();
 
 	// Get pointer to output buffer.
 	int16_t *out=(int16_t *)buffer;
@@ -276,67 +402,85 @@ void Audio_FillBuffer(void *buffer, uint32_t length)
 		if(channel->sample==NULL)
 			continue;
 
-		// Calculate listening distance early out
-		const vec3 relPosition=Vec3_Subv(channel->xyz, listenerPosition);
-		const float distSq=Vec3_Dot(relPosition, relPosition);
-
-		if(distSq>=(listenerRadius*listenerRadius))
+		if(channel->tailComplete)
 		{
-			// Sample is still technically playing, so advance normally and continue on
-			size_t remainingData=channel->sample->length-channel->position;
-			channel->position+=remainingData;
-
-			if(channel->position>=channel->sample->length)
+			if(mtx_trylock(&acousticMutex)==thrd_success)
 			{
-				if(channel->looping)
-					channel->position=0;
-				else
-					memset(channel, 0, sizeof(Channel_t));
+				activeChannelGenerations[i]=0;
+				memset(channel, 0, sizeof(Channel_t));
+				mtx_unlock(&acousticMutex);
 			}
 
 			continue;
 		}
 
-		// Interpolate HRIR samples that are closest to the sound's position.
-		HRIRInterpolate(channel->xyz, channel->FIRKernel);
+		// Calculate listening distance early out
+		const vec3 relPosition=Vec3_Subv(channel->xyz, listenerPosition);
+		const float distSq=Vec3_Dot(relPosition, relPosition);
+		const bool inRange=distSq<(listenerRadius*listenerRadius);
 
-		// Calculate the remaining amount of data to process.
-		size_t remainingData=channel->sample->length-channel->position;
+		if(inRange&&channel->position<channel->sample->length)
+		{
+			// Interpolate HRIR samples that are closest to the sound's position.
+			HRIRInterpolate(channel->xyz, channel->FIRKernel);
 
-		// Remaining data runs off end of primary buffer.
-		// Clamp it to buffer size, we'll get the rest later.
-		if(remainingData>=length)
-			remainingData=length;
+			size_t remainingData=channel->sample->length-channel->position;
+			if(remainingData>length)
+				remainingData=length;
 
-		// Fill pre-convolve buffer with audio data
-		size_t toFill=(channel->sample->length-channel->position);
+			size_t toFill=channel->sample->length-channel->position;
+			if(toFill>=(MAX_AUDIO_SAMPLES+HRIRSphere.sampleLength))
+				toFill=(MAX_AUDIO_SAMPLES+HRIRSphere.sampleLength);
+			else if(toFill>=channel->sample->length)
+				toFill=channel->sample->length;
 
-		if(toFill>=(MAX_AUDIO_SAMPLES+HRIRSphere.sampleLength))
-			toFill=(MAX_AUDIO_SAMPLES+HRIRSphere.sampleLength);
-		else if(toFill>=channel->sample->length)
-			toFill=channel->sample->length;
+			memset(preConvolve, 0, sizeof(preConvolve));
+			memcpy(preConvolve, &channel->sample->data[channel->position], sizeof(int16_t)*toFill);
 
-		memset(preConvolve, 0, sizeof(preConvolve));
-		memcpy(preConvolve, &channel->sample->data[channel->position], sizeof(int16_t)*toFill);
-	
-		// Convolve the samples with the interpolated HRIR sample to produce a stereo sample to mix into the output buffer
-		Convolve(preConvolve, postConvole, remainingData, channel->FIRKernel, HRIRSphere.sampleLength);
+			Convolve(preConvolve, postConvole, remainingData, channel->FIRKernel, HRIRSphere.sampleLength);
+			MixAudio(out, postConvole, remainingData, channel->volume*AcousticMixer_GetDirectGain(&channel->acoustics));
+			channel->position+=remainingData;
+		}
+		else if(!inRange&&channel->position<channel->sample->length)
+		{
+			channel->position=channel->sample->length;
+		}
 
-		// Mix out the samples into the output buffer
-		MixAudio(out, postConvole, (uint32_t)remainingData, channel->volume);
+		AcousticMixer_MixReflections(&channel->acoustics,
+		                             channel->sample,
+		                             channel->looping,
+		                             channel->volume,
+		                             out,
+		                             length,
+		                             channel->elapsedSamples,
+		                             MixHRTFReflection);
+		AcousticMixer_MixLateReverb(&channel->acoustics,
+		                            channel->sample,
+		                            channel->looping,
+		                            channel->volume,
+		                            out,
+		                            length,
+		                            channel->elapsedSamples);
+		channel->elapsedSamples+=length;
 
-		// Advance the sample position by what we've used, next time around will take another chunk.
-		channel->position+=remainingData;
-
-		// Reached end of audio sample, either remove from channels list, or
-		//     if loop flag was set, reset position to 0.
 		if(channel->position>=channel->sample->length)
 		{
 			if(channel->looping)
 				channel->position=0;
-			else
-				memset(channel, 0, sizeof(Channel_t));
+			else if(AcousticMixer_TailComplete(&channel->acoustics, channel->elapsedSamples, channel->sample->length))
+			{
+				if(mtx_trylock(&acousticMutex)==thrd_success)
+				{
+					activeChannelGenerations[i]=0;
+					memset(channel, 0, sizeof(Channel_t));
+					mtx_unlock(&acousticMutex);
+				}
+				else
+					channel->tailComplete=true;
+			}
 		}
+
+		activeChannels++;
 	}
 
 	DSP_Process(out, length);
@@ -356,11 +500,18 @@ void Audio_FillBuffer(void *buffer, uint32_t length)
 	}
 
 	audioTime=(float)(GetClock()-startTime);
+
+	DBGPRINTF(DEBUG_INFO, "Active channels: %u          \r", activeChannels);
 }
 
-// Add a sound to first open channel.
-uint32_t Audio_PlaySample(Sample_t *sample, const bool looping, const float volume, vec3 position)
+static uint32_t Audio_PlaySampleWithResponse(Sample_t *sample, const bool looping, const float volume, const vec3 position, const AudioAcousticResponse_t *response, uint32_t *generationOut)
 {
+	if(!acousticMutexInitialized||mtx_lock(&acousticMutex)!=thrd_success)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Audio: Failed to lock channel state.\n");
+		return UINT32_MAX;
+	}
+
 	int32_t index;
 
 	// Look for an empty sound channel slot.
@@ -373,18 +524,113 @@ uint32_t Audio_PlaySample(Sample_t *sample, const bool looping, const float volu
 
 	// return if there aren't any channels available.
 	if(index>=MAX_CHANNELS)
+	{
+		mtx_unlock(&acousticMutex);
 		return UINT32_MAX;
+	}
 
-	// otherwise set the channel's sample pointer to this sample's address, reset play position, and loop flag.
-	channels[index].sample=sample;
-	channels[index].position=0;
-	channels[index].looping=looping;
+	Channel_t *channel=&channels[index];
+	uint32_t generation=channelGenerations[index]+1;
+	if(generation==0)
+		generation=1;
+	channelGenerations[index]=generation;
+	memset(channel, 0, sizeof(*channel));
+	channel->sample=sample;
+	channel->looping=looping;
+	channel->generation=generation;
+	channel->volume=clampf(volume, 0.0f, 1.0f);
+	channel->xyz=position;
+	AcousticMixer_Reset(&channel->acoustics);
 
-	channels[index].xyz=position;
+	if(response)
+		AcousticMixer_Configure(&channel->acoustics, response, listenerModelView);
 
-	channels[index].volume=clampf(volume, 0.0f, 1.0f);
+	activeChannelGenerations[index]=generation;
+	mtx_unlock(&acousticMutex);
+	if(generationOut)
+		*generationOut=generation;
 
 	return index;
+}
+
+// Add a sound to first open channel.
+uint32_t Audio_PlaySample(Sample_t *sample, const bool looping, const float volume, vec3 position)
+{
+	return Audio_PlaySampleWithResponse(sample, looping, volume, position, NULL, NULL);
+}
+
+static uint32_t Audio_PlaySampleAcousticInternal(Sample_t *sample, const bool looping, const float volume, const vec3 source, const vec3 listener, BVH_t *bvh, EntityList_t *entityList, const RigidBody_t *sourceBody, const RigidBody_t *listenerBody, AudioAcousticResponse_t *responseOut, uint32_t *generationOut)
+{
+	AudioAcousticResponse_t response;
+	if(!Audio_BuildAcousticResponse(bvh, entityList, source, listener, sourceBody, listenerBody, 2.0f*listenerRadius, &response))
+	{
+		DBGPRINTF(DEBUG_ERROR, "Audio: Failed to build acoustic response.\n");
+		return UINT32_MAX;
+	}
+
+	if(responseOut)
+		*responseOut=response;
+
+	return Audio_PlaySampleWithResponse(sample, looping, volume, source, &response, generationOut);
+}
+
+uint32_t Audio_PlaySampleAcoustic(Sample_t *sample, const bool looping, const float volume, const vec3 source, const vec3 listener, BVH_t *bvh, EntityList_t *entityList, const RigidBody_t *sourceBody, const RigidBody_t *listenerBody, AudioAcousticResponse_t *responseOut)
+{
+	return Audio_PlaySampleAcousticInternal(sample, looping, volume, source, listener, bvh, entityList, sourceBody, listenerBody, responseOut, NULL);
+}
+
+AudioAcousticHandle_t Audio_PlaySampleAcousticTracked(Sample_t *sample, const bool looping, const float volume, const vec3 source, const vec3 listener, BVH_t *bvh, EntityList_t *entityList, const RigidBody_t *sourceBody, const RigidBody_t *listenerBody, AudioAcousticResponse_t *responseOut)
+{
+	AudioAcousticHandle_t handle={ .channel=UINT32_MAX, .generation=0 };
+	uint32_t generation=0;
+	const uint32_t channel=Audio_PlaySampleAcousticInternal(sample, looping, volume, source, listener, bvh, entityList, sourceBody, listenerBody, responseOut, &generation);
+	if(channel!=UINT32_MAX)
+	{
+		handle.channel=channel;
+		handle.generation=generation;
+	}
+
+	return handle;
+}
+
+bool Audio_UpdateSampleAcoustic(const AudioAcousticHandle_t handle, const vec3 source, const vec3 listener, BVH_t *bvh, EntityList_t *entityList, const RigidBody_t *sourceBody, const RigidBody_t *listenerBody, AudioAcousticResponse_t *responseOut)
+{
+	if(handle.channel>=MAX_CHANNELS||handle.generation==0)
+		return false;
+
+	AudioAcousticResponse_t response;
+	if(!Audio_BuildAcousticResponse(bvh, entityList, source, listener, sourceBody, listenerBody, 2.0f*listenerRadius, &response))
+	{
+		DBGPRINTF(DEBUG_ERROR, "Audio: Failed to rebuild acoustic response.\n");
+		return false;
+	}
+
+	if(responseOut)
+		*responseOut=response;
+
+	if(!QueueAcousticUpdate(handle, &response))
+	{
+		DBGPRINTF(DEBUG_WARNING, "Audio: Acoustic update queue is full.\n");
+		return false;
+	}
+
+	return true;
+}
+
+bool Audio_IsAcousticHandleActive(const AudioAcousticHandle_t handle)
+{
+	if(handle.channel>=MAX_CHANNELS||handle.generation==0)
+		return false;
+
+	if(!acousticMutexInitialized||mtx_lock(&acousticMutex)!=thrd_success)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Audio: Failed to lock acoustic handle state.\n");
+		return false;
+	}
+
+	const bool active=activeChannelGenerations[handle.channel]==handle.generation;
+	mtx_unlock(&acousticMutex);
+	return active;
 }
 
 void Audio_UpdateXYZPosition(uint32_t slot, vec3 position)
@@ -553,7 +799,16 @@ int Audio_Init(void)
 		return false;
 	}
 
-	DSP_AddEffect(DSP_Reverb);
+	if(mtx_init(&acousticMutex, mtx_plain)!=thrd_success)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Audio: Failed to initialize acoustic mutex.\n");
+		return false;
+	}
+
+	acousticMutexInitialized=true;
+	memset(activeChannelGenerations, 0, sizeof(activeChannelGenerations));
+	acousticUpdateReadIndex=0;
+	acousticUpdateWriteIndex=0;
 
 #ifdef ANDROID
 	if(!AudioAndroid_Init())
@@ -564,6 +819,8 @@ int Audio_Init(void)
 #endif
 	{
 		DBGPRINTF(DEBUG_ERROR, "Audio backend init failed.\n");
+		mtx_destroy(&acousticMutex);
+		acousticMutexInitialized=false;
 		return false;
 	}
 
@@ -580,6 +837,12 @@ void Audio_Destroy(void)
 #elif LINUX
 	AudioPipeWire_Destroy();
 #endif
+
+	if(acousticMutexInitialized)
+	{
+		mtx_destroy(&acousticMutex);
+		acousticMutexInitialized=false;
+	}
 
 	// Clean up HRIR data
 	Zone_Free(zone, HRIRSphere.indices);
