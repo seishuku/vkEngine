@@ -13,6 +13,8 @@ fetchDeps()
 
 set(PROJECT_SOURCES
 	"audio/audio.c"
+	"audio/acoustics.c"
+	"audio/acoustic_mixer.c"
 	"audio/dsp.c"
 	"audio/music.c"
 	"audio/qoa.c"
