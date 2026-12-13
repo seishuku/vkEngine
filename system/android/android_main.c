@@ -15,6 +15,7 @@
 #include "../../utils/event.h"
 #include "../../vr/vr.h"
 #include "../../vulkan/vulkan.h"
+#include "../../../engine.h"
 
 MemZone_t *zone;
 

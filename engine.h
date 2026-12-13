@@ -38,6 +38,11 @@ extern uint32_t consoleBackground;
 extern uint32_t colorShiftID;
 extern uint32_t cursorID;
 
+#ifdef ANDROID
+extern uint32_t leftThumbstickID;
+extern uint32_t rightThumbstickID;
+#endif
+
 extern int32_t enemyView;
 
 extern EntityList_t entityList;
