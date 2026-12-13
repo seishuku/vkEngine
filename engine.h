@@ -6,6 +6,7 @@
 #include "camera/camera.h"
 #include "console/console.h"
 #include "font/font.h"
+#include "game/enemy.h"
 #include "lights/lights.h"
 #include "math/math.h"
 #include "physics/particle.h"
@@ -13,6 +14,7 @@
 #include "pipelines/linegraph.h"
 #include "ui/ui.h"
 #include "utils/animation.h"
+#include "utils/bvh.h"
 #include "utils/entitylist.h"
 #include "utils/loadingscreen.h"
 #include "vr/vr.h"
@@ -22,6 +24,7 @@ extern bool isControlPressed;
 extern bool pausePhysics;
 
 extern Camera_t camera;
+extern Camera_t enemy[NUM_ENEMY];
 
 extern VkInstance vkInstance;
 extern VkuContext_t vkContext;
@@ -44,6 +47,8 @@ extern uint32_t rightThumbstickID;
 #endif
 
 extern int32_t enemyView;
+
+extern BVH_t bvh;
 
 extern EntityList_t entityList;
 
@@ -72,14 +77,6 @@ extern Console_t console;
 
 extern LineGraph_t frameTimes, audioTimes, physicsTimes;
 
-matrix CubeTransform(const RigidBody_t *body);
-matrix SphereTransform(const RigidBody_t *body);
-matrix AsteroidTransform(const RigidBody_t *body);
-matrix FighterTransform(const RigidBody_t *body);
-
 void GenerateWorld(void);
-
-void RecreateSwapchain(void);
-bool CreateFramebuffers(uint32_t eye);
 
 #endif

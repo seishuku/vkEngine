@@ -56,6 +56,7 @@ enum
 	JOINT_COUNT
 };
 
+#ifdef ASSEMBLY_DEF
 RigidBody_t bodies[BODY_COUNT] =
 {
 	{ /* [BODY_MAIN_FLOOR_PLATFORM] "Main Floor Platform" */
@@ -604,5 +605,9 @@ Constraint_t assembly[JOINT_COUNT] =
 		.localAnchorB = { 0.f, 2.f, 0.f },
 	},
 };
+#else
+extern RigidBody_t bodies[BODY_COUNT];
+extern Constraint_t assembly[JOINT_COUNT];
+#endif
 
 #endif

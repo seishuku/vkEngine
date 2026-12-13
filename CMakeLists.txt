@@ -101,6 +101,7 @@ set(PROJECT_SOURCES
 	"vulkan/vulkan_swapchain.c"
 	"assetmanager.c"
 	"engine.c"
+	"render.c"
 )
 
 if(CMAKE_BUILD_TYPE MATCHES "Debug")

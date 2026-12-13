@@ -5,6 +5,7 @@
 #include "../utils/entitylist.h"
 #include "../assetmanager.h"
 #include "../engine.h"
+#include "../render.h"
 #include "asteroids.h"
 
 

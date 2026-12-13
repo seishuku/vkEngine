@@ -12,6 +12,7 @@
 #include "../utils/serial.h"
 #include "../assetmanager.h"
 #include "../engine.h"
+#include "../render.h"
 #include "client_network.h"
 #include "net_protocol.h"
 
