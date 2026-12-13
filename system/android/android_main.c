@@ -29,6 +29,9 @@ struct
 {
 	bool running;
 	bool initialized;
+	bool hasWindow;
+	bool resumed;
+	bool focused;
 	struct android_app *app;
 } appState;
 
@@ -40,6 +43,30 @@ void MainLoop(void);
 bool Init(void);
 void RecreateSwapchain(void);
 void Destroy(void);
+
+static void UpdateRunningState(void)
+{
+	appState.running=appState.initialized&&appState.hasWindow&&appState.resumed&&appState.focused;
+}
+
+static void Shutdown(void)
+{
+	appState.running=false;
+
+	if(!appState.initialized)
+		return;
+
+	DBGPRINTF(DEBUG_INFO, "Shutting down...\n");
+	Destroy();
+	vkuDestroyContext(vkInstance, &vkContext);
+	vkuDestroyInstance(vkInstance);
+
+	DBGPRINTF(DEBUG_WARNING, "Zone remaining block list:\n");
+	Zone_Print(zone);
+	Zone_Destroy(zone);
+	zone=NULL;
+	appState.initialized=false;
+}
 
 double GetClock(void)
 {
@@ -254,6 +281,41 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 	switch(cmd)
 	{
 		case APP_CMD_INIT_WINDOW:
+			appState.hasWindow=true;
+			vkContext.window=app->window;
+
+			if(appState.initialized)
+			{
+				UpdateRunningState();
+
+				ANativeWindow_setBuffersGeometry(app->window, config.windowWidth, config.windowHeight, 0);
+				vkDeviceWaitIdle(vkContext.device);
+
+				VkSurfaceKHR newSurface=VK_NULL_HANDLE;
+
+				if(vkCreateAndroidSurfaceKHR(vkInstance, &(VkAndroidSurfaceCreateInfoKHR)
+				{
+					.sType=VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR,
+					.pNext=NULL,
+					.flags=0,
+					.window=vkContext.window,
+				}, VK_NULL_HANDLE, &newSurface)!=VK_SUCCESS)
+				{
+					DBGPRINTF(DEBUG_ERROR, "vkCreateAndroidSurfaceKHR failed.\n");
+					break;
+				}
+
+				vkDestroySurfaceKHR(vkInstance, vkContext.surface, VK_NULL_HANDLE);
+				vkContext.surface=newSurface;
+	
+				vkDestroySwapchainKHR(vkContext.device, swapchain.swapchain, VK_NULL_HANDLE);
+				swapchain.swapchain=VK_NULL_HANDLE;
+
+				DBGPRINTF(DEBUG_ERROR, "New window surface... Rebuilding swapchain.\n");
+				RecreateSwapchain();
+				break;
+			}
+
 			DBGPRINTF(DEBUG_INFO, "Allocating zone memory (%dMiB)...\n", MEMZONE_SIZE/1024/1024);
 			zone=Zone_Init(MEMZONE_SIZE);
 
@@ -275,8 +337,6 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 			config.windowHeight=(uint32_t)((float)ANativeWindow_getHeight(app->window)/scale);
 			DBGPRINTF(DEBUG_ERROR, "Window size: %dx%d\n", config.windowWidth, config.windowHeight);
 			ANativeWindow_setBuffersGeometry(app->window, config.windowWidth, config.windowHeight, 0);
-
-			vkContext.window=app->window;
 
 			XruExtensionRequirements_t extensionRequirements;
 
@@ -371,44 +431,50 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 			Zone_Print(zone);
 
 			DBGPRINTF(DEBUG_INFO, "\nStarting main loop.\n");
-			appState.running=true;
 			appState.initialized=true;
+			UpdateRunningState();
 			break;
 
 		case APP_CMD_SAVE_STATE:
-			appState.app->destroyRequested=true;
-			ANativeActivity_finish(app->activity);
 			break;
 
 		case APP_CMD_TERM_WINDOW:
-			appState.app->destroyRequested=true;
-			appState.running=false;
+			appState.hasWindow=false;
+			UpdateRunningState();
+			break;
 
-			DBGPRINTF(DEBUG_INFO, "Shutting down...\n");
-			Destroy();
-			vkuDestroyContext(vkInstance, &vkContext);
-			vkuDestroyInstance(vkInstance);
+		case APP_CMD_RESUME:
+			appState.resumed=true;
+			UpdateRunningState();
+			break;
 
-			DBGPRINTF(DEBUG_WARNING, "Zone remaining block list:\n");
-			Zone_Print(zone);
-			Zone_Destroy(zone);
-			appState.initialized=false;
+		case APP_CMD_PAUSE:
+		case APP_CMD_STOP:
+			appState.resumed=false;
+			UpdateRunningState();
+			break;
+
+		case APP_CMD_START:
+			break;
+
+		case APP_CMD_DESTROY:
+			Shutdown();
 			break;
 
 	    case APP_CMD_WINDOW_RESIZED:
 	    case APP_CMD_CONFIG_CHANGED:
-			if(appState.initialized)
+			if(appState.initialized&&appState.hasWindow)
 				RecreateSwapchain();
 		    break;
 
 	    case APP_CMD_LOST_FOCUS:
-			if(appState.initialized)
-				appState.running=false;
+			appState.focused=false;
+			UpdateRunningState();
 			break;
 
 		case APP_CMD_GAINED_FOCUS:
-			if(appState.initialized)
-				appState.running=true;
+			appState.focused=true;
+			UpdateRunningState();
 			break;
 	}
 }

@@ -147,7 +147,6 @@ typedef struct
 	vec3 lastListener;
 } TrackedAcousticSample_t;
 
-static AudioAcousticHandle_t acousticDebugHandle={ .channel=UINT32_MAX, .generation=0 };
 static TrackedAcousticSample_t trackedAcousticSamples[MAX_TRACKED_ACOUSTIC_SAMPLES];
 //////
 
@@ -1682,8 +1681,6 @@ void FireParticleEmitter(vec3 position, vec3 direction);
 bool leftTriggerOnce=true;
 bool rightTriggerOnce=true;
 
-static vec3 lastLeftPosition={ 0.0f, 0.0f, 0.0f };
-
 static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 {
 	Font_Print(&font, 16.0f, x, y,
@@ -1713,7 +1710,6 @@ void MainLoop(void)
 	static uint32_t index=0, imageIndex[3]={ 0, 0, 0 };
 	static bool acousticTestKeyWasPressed=false;
 
-	Input_Update();
 	ClientNetwork_Update(GetClock(), fDeltaTime);
 
 	const float frameDt=fmaxf(fDeltaTime, 0.0001f);
@@ -1761,19 +1757,27 @@ void MainLoop(void)
 	else
 	// Handle non-VR frame start
 	{
-		VkResult Result=vkAcquireNextImageKHR(vkContext.device, swapchain.swapchain, UINT64_MAX, perFrame[index].completeSemaphore, VK_NULL_HANDLE, &imageIndex[0]);
+		VkResult result=vkAcquireNextImageKHR(vkContext.device, swapchain.swapchain, UINT64_MAX, perFrame[index].completeSemaphore, VK_NULL_HANDLE, &imageIndex[0]);
 
-		if(Result==VK_ERROR_OUT_OF_DATE_KHR||Result==VK_SUBOPTIMAL_KHR)
+		if(result!=VK_SUCCESS)
 		{
-			DBGPRINTF(DEBUG_WARNING, "Swapchain out of date or suboptimal... Rebuilding.\n");
-			RecreateSwapchain();
+			if(result==VK_ERROR_OUT_OF_DATE_KHR||result==VK_SUBOPTIMAL_KHR)
+			{
+				DBGPRINTF(DEBUG_WARNING, "Swapchain out of date or suboptimal... Rebuilding.\n");
+				RecreateSwapchain();
 
-			// Wait for physics to finish, then dump the frame and start over
-			ThreadBarrier_Wait(&physicsThreadBarrier);
+				// Wait for physics to finish, then dump the frame and start over
+				ThreadBarrier_Wait(&physicsThreadBarrier);
 
-			index=(index+1)%FRAMES_IN_FLIGHT;
+				index=(index+1)%FRAMES_IN_FLIGHT;
 
-			return;
+				return;
+			}
+			else
+			{
+				DBGPRINTF(DEBUG_ERROR, "vkAcquireNextImageKHR failed with error code %d\n", result);
+				return;
+			}
 		}
 
 #ifdef ANDROID
@@ -1918,7 +1922,10 @@ void MainLoop(void)
 		SubmitInfo.pSignalSemaphores=VK_NULL_HANDLE;
 	}
 
-	vkQueueSubmit(vkContext.graphicsQueue, 1, &SubmitInfo, perFrame[index].frameFence);
+	VkResult result=vkQueueSubmit(vkContext.graphicsQueue, 1, &SubmitInfo, perFrame[index].frameFence);
+
+	if(result!=VK_SUCCESS)
+		DBGPRINTF(DEBUG_ERROR, "vkQueueSubmit failed with error code %d\n", result);
 
 	// Handle VR frame end
 	if(config.isVR)
@@ -1929,7 +1936,7 @@ void MainLoop(void)
 	// Handle non-VR frame end
 	{
 		// And present it to the screen
-		VkResult Result=vkQueuePresentKHR(vkContext.graphicsQueue, &(VkPresentInfoKHR)
+		VkResult result=vkQueuePresentKHR(vkContext.graphicsQueue, &(VkPresentInfoKHR)
 		{
 			.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
 			.waitSemaphoreCount=1,
@@ -1939,8 +1946,13 @@ void MainLoop(void)
 			.pImageIndices=&imageIndex[0],
 		});
 
-		if(Result==VK_ERROR_OUT_OF_DATE_KHR||Result==VK_SUBOPTIMAL_KHR)
-			DBGPRINTF(DEBUG_WARNING, "vkQueuePresent out of date or suboptimal...\n");
+		if(result!=VK_SUCCESS)
+		{
+			if(result==VK_ERROR_OUT_OF_DATE_KHR||result==VK_SUBOPTIMAL_KHR)
+				DBGPRINTF(DEBUG_WARNING, "vkQueuePresent out of date or suboptimal...\n");
+			else
+				DBGPRINTF(DEBUG_ERROR, "vkQueuePresent failed with error code %d\n", result);
+		}
 	}
 
 	UpdateLineGraph(&frameTimes, fDeltaTime, fDeltaTime);

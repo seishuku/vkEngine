@@ -370,13 +370,9 @@ static bool QueueAcousticUpdate(const AudioAcousticHandle_t handle, const AudioA
 	return true;
 }
 
-volatile uint32_t activeChannels=0;
-
 // Callback function for when audio driver needs more data.
 void Audio_FillBuffer(void *buffer, uint32_t length)
 {
-	activeChannels=0;
-
 	const double startTime=GetClock();
 	ApplyPendingAcousticUpdates();
 
@@ -472,8 +468,6 @@ void Audio_FillBuffer(void *buffer, uint32_t length)
 					channel->tailComplete=true;
 			}
 		}
-
-		activeChannels++;
 	}
 
 	DSP_Process(out, length);
@@ -493,8 +487,6 @@ void Audio_FillBuffer(void *buffer, uint32_t length)
 	}
 
 	audioTime=(float)(GetClock()-startTime);
-
-	DBGPRINTF(DEBUG_INFO, "Active channels: %u          \r", activeChannels);
 }
 
 static uint32_t Audio_PlaySampleWithResponse(Sample_t *sample, const bool looping, const float volume, const vec3 position, const AudioAcousticResponse_t *response, uint32_t *generationOut)
