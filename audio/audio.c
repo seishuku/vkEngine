@@ -1,20 +1,18 @@
+#include <float.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include <float.h>
-#include <memory.h>
+#include "../camera/camera.h"
+#include "../math/math.h"
 #include "../system/system.h"
 #include "../system/threads.h"
-#include "../math/math.h"
-#include "../camera/camera.h"
-#include "../utils/spatialhash.h"
-#include "qoa.h"
-#include "dsp.h"
-#include "audio.h"
-#include "acoustics.h"
 #include "acoustic_mixer.h"
+#include "acoustics.h"
+#include "audio.h"
+#include "dsp.h"
+#include "qoa.h"
 
 float audioTime=0.0;
 
@@ -135,8 +133,6 @@ static vec2 CalculateBarycentric(const vec3 p, const vec3 a, const vec3 b, const
 	return Vec2((d11*d20-d01*d21)*invDenom, (d00*d21-d01*d20)*invDenom);
 }
 
-bool PushPoint(const vec3 point, const uint32_t index);
-
 static vec3 *HRIRTriangleCentroids=NULL;
 
 static void BuildTriangleCentroids(void)
@@ -182,9 +178,6 @@ static void HRIRInterpolateDirection(const vec3 direction, const float falloffDi
 
 	if(triangleIndex<0||(3*triangleIndex)>=HRIRSphere.numIndex)
 		return;
-
-	// Debugging, push the point into a list to visualize which triangle is being used for interpolation
-	// PushPoint(localPosition, triangleIndex);
 
 	// Calculate the barycentric coordinates and use them to interpolate the HRIR samples.
 	const HRIR_Vertex_t *v0=&HRIRSphere.vertices[HRIRSphere.indices[3*triangleIndex+0]];

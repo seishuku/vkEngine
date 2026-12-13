@@ -1,36 +1,21 @@
-#include <stdlib.h>
-#include <stdint.h>
 #include <stdbool.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
-#include "../math/math.h"
-#include "../lights/lights.h"
-#include "../utils/postprocess.h"
-#include "../utils/pipeline.h"
+#include <stdint.h>
 #include "../font/font.h"
+#include "../lights/lights.h"
+#include "../math/math.h"
+#include "../system/system.h"
 #include "../ui/ui.h"
+#include "../utils/pipeline.h"
+#include "../utils/postprocess.h"
 #include "../vr/vr.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "linegraph.h"
 #include "postprocess/bloom.h"
 #include "postprocess/summed_area.h"
 
-extern VkuContext_t vkContext;
-extern VkuSwapchain_t swapchain;
-extern XruContext_t xrContext;
-extern Lights_t lights;
-
-extern float fps, fTimeStep, audioTime, physicsTime;
-
 VkuImage_t colorResolve[2];		// left and right eye MSAA resolve color buffer
-
-extern VkuImage_t depthImage[2];
-extern VkuImage_t shadowDepth;
-
-extern UI_t UI;
-extern Font_t font;
-
-extern LineGraph_t frameTimes, audioTimes, physicsTimes;
 
 Pipeline_t compositePipeline;
 VkRenderPass compositeRenderPass;
@@ -263,10 +248,19 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 	if(!config.isVR)
 	{
 		// Draw UI controls
-		UI_Draw(&UI, perFrame[frameIndex].commandBuffer, perFrame[frameIndex].descriptorPool, mvp, fTimeStep);
+		UI_Draw(&UI, perFrame[frameIndex].commandBuffer, perFrame[frameIndex].descriptorPool, mvp, fDeltaTime);
 
 		// Draw text in the compositing renderpass
-		Font_Print(&font, 16.0f, 0.0f, (float)config.renderHeight-16.0f, "FPS: %0.1f\n\x1B[33mFrame time: %0.3fms\nAudio time: %0.3fms\nPhysics time: %0.3fms", fps, fTimeStep*1000.0f, audioTime*1000.0f, physicsTime*1000.0f);
+		Font_Print(&font, 16.0f, 0.0f, (float)config.renderHeight-16.0f,
+			"FPS: %0.1f\n\x1B[33m"
+			"Frame time: %0.3fms\n"
+			"Audio time: %0.3fms\n"
+			"Physics time: %0.3fms",
+			fps,
+			frameTimes.currentValue*1000.0f,
+			audioTimes.currentValue*1000.0f,
+			physicsTimes.currentValue*1000.0f
+		);
 
 		Font_Draw(&font, perFrame[frameIndex].commandBuffer, mvp);
 

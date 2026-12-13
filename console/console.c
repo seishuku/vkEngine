@@ -1,9 +1,10 @@
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include "../system/system.h"
 #include "../font/font.h"
+#include "../system/system.h"
+#include "../engine.h"
 #include "console.h"
 
 void ConsoleInit(Console_t *console)
@@ -327,15 +328,8 @@ void ConsoleKeyInput(Console_t *console, char key)
     }
 }
 
-#include "../ui/ui.h"
-
-extern uint32_t consoleBackground;
-extern UI_t UI;
-
 void ConsoleDraw(Console_t *console)
 {
-    extern Font_t font;
-
     if(!console->active)
     {
         UI_UpdateSpriteVisibility(&UI, consoleBackground, true);

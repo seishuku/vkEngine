@@ -3,14 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../system/system.h"
-#include "../vulkan/vulkan.h"
 #include "../utils/animation.h"
+#include "../vulkan/vulkan.h"
 #include "../assetmanager.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "entitylist.h"
-
-extern VkuContext_t vkContext;
-extern AnimationSystem_t animationSystem;
 
 static EntityList_t *sortList;
 

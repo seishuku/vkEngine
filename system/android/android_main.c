@@ -1,35 +1,26 @@
-#include <stdint.h>
+#include <android/log.h>
+#include <jni.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <jni.h>
-#include <android/log.h>
 #include <sys/time.h>
 #include <time.h>
 #include "android_native_app_glue.h"
-#include "../../system/system.h"
-#include "../../system/memzone.h"
-#include "../../vulkan/vulkan.h"
-#include "../../math/math.h"
-#include "../../vr/vr.h"
 #include "../../input/input.h"
+#include "../../math/math.h"
+#include "../../system/memzone.h"
+#include "../../system/system.h"
 #include "../../utils/config.h"
 #include "../../utils/event.h"
+#include "../../vr/vr.h"
+#include "../../vulkan/vulkan.h"
 
 MemZone_t *zone;
 
 bool isDone=false;
 
-extern XruContext_t xrContext;
-
-extern VkInstance vkInstance;
-extern VkuContext_t vkContext;
-
-extern VkuSwapchain_t swapchain;
-
-extern uint32_t renderWidth, renderHeight;
-
-float fps=0.0f, fTimeStep=0.0f, fTime=0.0;
+float fps=0.0f, fDeltaTime=0.0f, fTime=0.0;
 
 static const float scale=2.0;
 
@@ -44,7 +35,7 @@ struct
 
 static int32_t touchID[MAX_TOUCHES]={ -1, -1, -1, -1 };
 
-void Render(void);
+void MainLoop(void);
 bool Init(void);
 void RecreateSwapchain(void);
 void Destroy(void);
@@ -478,12 +469,12 @@ void android_main(struct android_app *app)
 			double StartTime=GetClock();
 
 			Input_Update();
-			Render();
+			MainLoop();
 
-			fTimeStep=(float)(GetClock()-StartTime);
-			fTime+=fTimeStep;
+			fDeltaTime=(float)(GetClock()-StartTime);
+			fTime+=fDeltaTime;
 
-			avgfps+=1.0f/fTimeStep;
+			avgfps+=1.0f/fDeltaTime;
 
  			static uint32_t Frames=0;
 			if(Frames++>100)

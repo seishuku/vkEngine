@@ -1,21 +1,14 @@
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
 #include "../math/math.h"
-#include "../utils/pipeline.h"
+#include "../pipelines/lighting.h"
+#include "../system/system.h"
 #include "../ui/ui.h"
+#include "../utils/pipeline.h"
+#include "../vulkan/vulkan.h"
 #include "../assetmanager.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "shadow.h"
 #include "volume.h"
-
-extern VkuContext_t vkContext;
-extern VkuImage_t depthImage[2];
-extern VkRenderPass renderPass;
-
-extern UI_t UI;
-extern uint32_t colorShiftID;
-
-extern float fTimeStep, fTime;
 
 // Volume rendering vulkan stuff
 static Pipeline_t volumePipeline;
@@ -417,7 +410,7 @@ VkBool32 FluidStep(void)
 	PC.uSize[2]=depth;
 	PC.fDiff=0.00002f;
 	PC.fVisc=0.0000002f;
-	PC.fDt=fTimeStep;
+	PC.fDt=fDeltaTime;
 
 	// Set some density and velocity
 	PC.uKernel=14;

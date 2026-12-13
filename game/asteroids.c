@@ -1,13 +1,12 @@
-#include <stdint.h>
 #include <stdbool.h>
-#include "../system/system.h"
+#include <stdint.h>
 #include "../physics/physics.h"
+#include "../system/system.h"
 #include "../utils/entitylist.h"
 #include "../assetmanager.h"
+#include "../engine.h"
 #include "asteroids.h"
 
-extern EntityList_t entityList;
-matrix AsteroidTransform(const RigidBody_t *body);
 
 uint32_t numAsteroids=1000;
 RigidBody_t asteroids[MAX_ASTEROIDS];

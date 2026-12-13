@@ -1,12 +1,10 @@
-#include "../vulkan/vulkan.h"
+#include "../image/image.h"
 #include "../system/system.h"
 #include "../system/threads.h"
 #include "../ui/ui.h"
-#include "../image/image.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
 #include "loadingscreen.h"
-
-extern VkuContext_t vkContext;
-extern VkuSwapchain_t swapchain;
 
 void LoadingScreenAdvance(LoadingScreen_t *loadingScreen)
 {

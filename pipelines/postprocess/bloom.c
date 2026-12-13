@@ -1,15 +1,13 @@
-#include <stdlib.h>
-#include <stdint.h>
 #include <stdbool.h>
-#include "../../system/system.h"
-#include "../../vulkan/vulkan.h"
+#include <stdint.h>
 #include "../../math/math.h"
-#include "../../utils/postprocess.h"
+#include "../../system/system.h"
 #include "../../utils/pipeline.h"
+#include "../../utils/postprocess.h"
+#include "../../vulkan/vulkan.h"
+#include "../../engine.h"
 #include "../../perframe.h"
 #include "bloom.h"
-
-extern VkuContext_t vkContext;
 
 typedef struct
 {

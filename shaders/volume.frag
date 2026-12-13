@@ -184,6 +184,10 @@ void main()
 		const float densitySample=texture(volumeTex, pos*0.5+0.5).r;
 		const float density=1.0-exp(-densitySample);
 
+		// Jump distance in low density areas where it doesn't matter
+		if(densitySample<0.001)
+			dist+=stepSize;
+
 		// colorize the cloud sample
 		vec4 val_color=vec4(hsv2rgb(vec3(density+fShift, 1.0, 1.0)), density);
 
@@ -192,10 +196,6 @@ void main()
 
 		Output.rgb+=(1.0-Output.a)*val_color.rgb*val_color.a;
 		Output.a+=(1.0-Output.a)*val_color.a;
-
-		// Jump distance in low density areas where it doesn't matter
-		if(densitySample<0.001)
-			dist+=stepSize;
 
 		if(Output.a>=0.99)
 			break;

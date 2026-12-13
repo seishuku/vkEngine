@@ -1,14 +1,12 @@
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
-#include "../vulkan/vulkan.h"
+#include "../font/font.h"
 #include "../math/math.h"
 #include "../utils/id.h"
 #include "../utils/list.h"
-#include "../font/font.h"
+#include "../vulkan/vulkan.h"
 #include "ui.h"
-
-extern VkuContext_t vkContext;
 
 // Add a sprite to the UI.
 // Returns an ID, or UINT32_MAX on failure.

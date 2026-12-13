@@ -1,6 +1,5 @@
-#include <stdint.h>
 #include <stdbool.h>
-#include "../assetmanager.h"
+#include <stdint.h>
 #include "../lights/lights.h"
 #include "../math/math.h"
 #include "../system/system.h"
@@ -8,15 +7,10 @@
 #include "../utils/entitylist.h"
 #include "../utils/pipeline.h"
 #include "../vulkan/vulkan.h"
+#include "../assetmanager.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "shadow.h"
-
-extern VkuContext_t vkContext;
-extern VkuSwapchain_t swapchain;
-
-extern AnimationSystem_t animationSystem;
-
-extern Lights_t lights;
 
 VkRenderPass renderPass;
 static Pipeline_t mainPipeline;

@@ -1,25 +1,20 @@
+#include <float.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdbool.h>
-#include <float.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
-#include "../math/math.h"
 #include "../camera/camera.h"
+#include "../math/math.h"
 #include "../model/bmodel.h"
+#include "../system/system.h"
 #include "../utils/animation.h"
 #include "../utils/entitylist.h"
 #include "../utils/pipeline.h"
+#include "../vulkan/vulkan.h"
 #include "../assetmanager.h"
 #include "../perframe.h"
+#include "../engine.h"
 #include "skybox.h"
 #include "shadow.h"
-
-extern VkuContext_t vkContext;
-extern Camera_t camera;
-extern VkuSwapchain_t swapchain;
-
-extern AnimationSystem_t animationSystem;
 
 matrix shadowMVP[NUM_CASCADES];
 float cascadeSplits[NUM_CASCADES+1];

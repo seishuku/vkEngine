@@ -1,26 +1,19 @@
-#include <stdlib.h>
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
-#include "../system/system.h"
-#include "../system/threads.h"
-#include "../vulkan/vulkan.h"
+#include "../camera/camera.h"
 #include "../image/image.h"
 #include "../math/math.h"
+#include "../pipelines/lighting.h"
+#include "../system/system.h"
+#include "../system/threads.h"
 #include "../utils/list.h"
 #include "../utils/pipeline.h"
-#include "../camera/camera.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "particle.h"
-
-// External data from engine.c
-extern VkuContext_t vkContext;
-
-extern VkRenderPass renderPass;
-extern VkuSwapchain_t swapchain;
-
-extern Camera_t camera;
-////////////////////////////
 
 static Pipeline_t particlePipeline;
 

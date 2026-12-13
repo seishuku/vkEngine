@@ -68,4 +68,8 @@ extern MemZone_t *zone;
 
 double GetClock(void);
 
+extern float fps, fDeltaTime, fTime;
+
+extern bool isDone;
+
 #endif

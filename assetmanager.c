@@ -1,12 +1,10 @@
-#include "system/system.h"
-#include "vulkan/vulkan.h"
 #include "audio/audio.h"
 #include "model/bmodel.h"
+#include "system/system.h"
 #include "utils/loadingscreen.h"
+#include "vulkan/vulkan.h"
+#include "engine.h"
 #include "assetmanager.h"
-
-extern VkuContext_t vkContext;
-extern LoadingScreen_t loadingScreen;
 
 // Layout is:
 // { asset index, asset type, asset filename, asset loading flags }

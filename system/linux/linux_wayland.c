@@ -1,29 +1,29 @@
-#include <stdint.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
 #include <fcntl.h>
+#include <linux/input-event-codes.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <sys/time.h>
-#include <syscall.h>
 #include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
-#include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon.h>
-#include "wayland/xdg-shell.h"
-#include "wayland/relative-pointer.h"
 #include "wayland/pointer-constraints.h"
-#include "../../system/system.h"
-#include "../../vulkan/vulkan.h"
-#include "../../math/math.h"
+#include "wayland/relative-pointer.h"
+#include "wayland/xdg-shell.h"
 #include "../../camera/camera.h"
-#include "../../utils/config.h"
-#include "../../utils/list.h"
-#include "../../utils/event.h"
-#include "../../vr/vr.h"
+#include "../../engine.h"
 #include "../../input/input.h"
+#include "../../math/math.h"
+#include "../../system/system.h"
+#include "../../utils/config.h"
+#include "../../utils/event.h"
+#include "../../utils/list.h"
+#include "../../vr/vr.h"
+#include "../../vulkan/vulkan.h"
 
 MemZone_t *zone;
 
@@ -32,16 +32,9 @@ char szAppName[]="Vulkan";
 bool isDone=false;
 bool toggleFullscreen=true;
 
-extern XruContext_t xrContext;
+float fps=0.0f, fDeltaTime=0.0f, fTime=0.0f;
 
-extern VkInstance vkInstance;
-extern VkuContext_t vkContext;
-
-extern VkuSwapchain_t swapchain;
-
-float fps=0.0f, fTimeStep=0.0f, fTime=0.0f;
-
-void Render(void);
+void MainLoop(void);
 bool Init(void);
 void RecreateSwapchain(void);
 void Destroy(void);
@@ -508,11 +501,11 @@ int main(int argc, char** argv)
 
 		double StartTime=GetClock();
 		Input_Update();
-		Render();
+		MainLoop();
 
-		fTimeStep=(float)(GetClock()-StartTime);
-		fTime+=fTimeStep;
-		avgfps+=1.0f/fTimeStep;
+		fDeltaTime=(float)(GetClock()-StartTime);
+		fTime+=fDeltaTime;
+		avgfps+=1.0f/fDeltaTime;
 
 		// Average over 100 frames
 		static uint32_t Frames=0;

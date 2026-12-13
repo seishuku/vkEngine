@@ -1,15 +1,11 @@
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
-#include "../system/system.h"
-#include "../math/math.h"
 #include "../audio/audio.h"
+#include "../math/math.h"
+#include "../system/system.h"
+#include "../engine.h"
 #include "sfx.h"
-
-#include "../camera/camera.h"
-extern Camera_t camera;
-
-extern bool isControlPressed;
 
 #define FOOTSTEP_VARIANT_COUNT	4
 #define FOOTSTEP_MAX_SAMPLES	(AUDIO_SAMPLE_RATE/4)

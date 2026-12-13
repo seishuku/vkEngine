@@ -1,9 +1,8 @@
-#include <stdint.h>
+#include <ctype.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <ctype.h>
-#include "../assetmanager.h"
 #include "../audio/audio.h"
 #include "../camera/camera.h"
 #include "../console/console.h"
@@ -18,38 +17,9 @@
 #include "../ui/ui.h"
 #include "../utils/entitylist.h"
 #include "../vulkan/vulkan.h"
+#include "../assetmanager.h"
+#include "../engine.h"
 #include "event.h"
-
-void GenerateWorld(void);
-void ResetPhysicsCubes(void);
-
-extern Camera_t camera;
-extern uint32_t enemyView;
-
-extern ParticleSystem_t particleSystem;
-
-extern EntityList_t entityList;
-
-#define MAX_EMITTERS 1000
-typedef struct
-{
-	RigidBody_t body;
-	uint32_t emitterID, entityID;
-	float life;
-} PhyParticleEmitter_t;
-
-extern PhyParticleEmitter_t emitters[MAX_EMITTERS];
-
-extern UI_t UI;
-extern uint32_t cursorID;
-extern uint32_t leftThumbstickID;
-extern uint32_t rightThumbstickID;
-
-extern Console_t console;
-
-extern bool isControlPressed;
-extern bool pausePhysics;
-//////////////////////////////
 
 // Emitter callback for the launched emitter's particles
 void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle)

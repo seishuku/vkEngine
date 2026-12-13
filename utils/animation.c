@@ -1,14 +1,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include <math.h>
+#include "../math/math.h"
 #include "../system/system.h"
 #include "../vulkan/vulkan.h"
-#include "../math/math.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "animation.h"
-
-extern VkuContext_t vkContext;
 
 bool Animation_Init(AnimationSystem_t *system)
 {

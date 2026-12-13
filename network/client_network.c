@@ -2,36 +2,20 @@
 #include <stdint.h>
 #include <string.h>
 #include "../camera/camera.h"
+#include "../game/asteroids.h"
 #include "../math/math.h"
 #include "../network/network.h"
 #include "../physics/particle.h"
 #include "../system/system.h"
 #include "../utils/entitylist.h"
-#include "../utils/serial.h"
 #include "../utils/id.h"
-#include "../game/asteroids.h"
+#include "../utils/serial.h"
 #include "../assetmanager.h"
+#include "../engine.h"
 #include "client_network.h"
 #include "net_protocol.h"
 
-// External symbols
-extern EntityList_t entityList;
-
-#define MAX_EMITTERS 1000
-
-typedef struct
-{
-	RigidBody_t body;
-	uint32_t emitterID, entityID;
-	float life;
-} PhyParticleEmitter_t;
-
-extern PhyParticleEmitter_t emitters[MAX_EMITTERS];
-
-extern matrix FighterTransform(const RigidBody_t *body);
-
-extern ParticleSystem_t particleSystem;
-extern void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle);
+void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle);
 
 // Public state
 NetPlayerState_t    netPlayers[NET_MAX_CLIENTS];

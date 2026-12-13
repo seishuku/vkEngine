@@ -1,18 +1,16 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdbool.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
 #include "../math/math.h"
-#include "../vr/vr.h"
 #include "../model/bmodel.h"
-#include "../utils/pipeline.h"
 #include "../perframe.h"
+#include "../system/system.h"
+#include "../utils/pipeline.h"
+#include "../vr/vr.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
+#include "lighting.h"
 #include "skybox.h"
-
-extern VkuContext_t vkContext;
-extern VkRenderPass renderPass;
-extern VkuSwapchain_t swapchain;
 
 static const uint32_t skyboxWidth=512;
 static const uint32_t skyboxHeight=512;

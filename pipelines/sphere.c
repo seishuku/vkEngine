@@ -1,14 +1,12 @@
-#include <stdint.h>
 #include <stdbool.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
+#include <stdint.h>
 #include "../math/math.h"
+#include "../system/system.h"
 #include "../utils/pipeline.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
 #include "../perframe.h"
-
-extern VkuContext_t vkContext;
-extern VkuSwapchain_t swapchain;
-extern VkRenderPass renderPass;
+#include "lighting.h"
 
 static Pipeline_t spherePipeline;
 

@@ -1,11 +1,11 @@
+#include <float.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <float.h>
-#include "audio/audio.h"
 #include "audio/acoustics.h"
+#include "audio/audio.h"
 #include "audio/music.h"
 #include "audio/sfx.h"
 #include "camera/camera.h"
@@ -49,10 +49,9 @@
 #include "vr/vr.h"
 #include "vulkan/vulkan.h"
 #include "assetmanager.h"
+#include "engine.h"
 
 #include "assembly.h"
-
-extern bool isDone;
 
 // VR context (if running in VR mode)
 XruContext_t xrContext;
@@ -68,25 +67,13 @@ PerFrame_t perFrame[FRAMES_IN_FLIGHT];
 Camera_t camera;
 frustum cameraFrustum;
 
-// extern timing data from system main
-extern float fps, fTimeStep, fTime, audioTime;
-
-float physicsTime=0.0f;
+static float physicsTime=0.0f;
 
 #define PHYSICS_TIMESTEP (1.0f/240.0f)
 #define PHYSICS_MAX_STEPS 8
 
 // Main particle system struct
 ParticleSystem_t particleSystem;
-
-// Particle system emitters as rigid bodies with life and ID hashmap
-#define MAX_EMITTERS 1000
-typedef struct
-{
-	RigidBody_t body;
-	uint32_t emitterID, entityID;
-	float life;
-} PhyParticleEmitter_t;
 
 PhyParticleEmitter_t emitters[MAX_EMITTERS]={ 0 };
 
@@ -188,11 +175,16 @@ float playerHealth=100.0f;
 Console_t console;
 
 bool isControlPressed=false;
-
 bool pausePhysics=false;
 
 Camera_t enemy[NUM_ENEMY];
 Enemy_t enemyAI[NUM_ENEMY];
+
+uint32_t fighterTexture[NUM_ENEMY+1]={ 0 };
+int32_t enemyView=-1;
+uint32_t playerID=UINT32_MAX;
+
+LineGraph_t frameTimes, audioTimes, physicsTimes;
 
 static const RigidBody_t *GetAcousticListenerBody(void)
 {
@@ -311,81 +303,6 @@ static void PlayAcousticSample(Sample_t *sample, const vec3 source, const RigidB
 
 	TrackAcousticSample(handle, sample, source, sourceBody, listener);
 }
-
-uint32_t fighterTexture[NUM_ENEMY+1]={ 0 };
-int32_t enemyView=-1;
-uint32_t playerID=UINT32_MAX;
-
-LineGraph_t frameTimes, audioTimes, physicsTimes;
-
-#define MAX_POINTS 10000
-struct
-{
-	vec3 point;
-	uint32_t index;
-} points[MAX_POINTS];
-
-uint32_t numPoints=0;
-
-bool pointMutexInit=false;
-mtx_t pointMutex;
-
-bool PushPoint(const vec3 point, const uint32_t index)
-{
-	if(!pointMutexInit)
-	{
-		if(mtx_init(&pointMutex, mtx_plain)!=thrd_success)
-			return false;
-
-		pointMutexInit=true;
-	}
-
-	mtx_lock(&pointMutex);
-
-	if(numPoints>=MAX_POINTS)
-	{
-		mtx_unlock(&pointMutex);
-		return false;
-	}
-
-	points[numPoints].point=point;
-	points[numPoints].index=index;
-	numPoints++;
-
-	mtx_unlock(&pointMutex);
-
-	return true;
-}
-
-bool PopPoint(vec3 *point, uint32_t *index)
-{
-	if(!pointMutexInit)
-	{
-		if(mtx_init(&pointMutex, mtx_plain)!=thrd_success)
-			return false;
-
-		pointMutexInit=true;
-	}
-
-	mtx_lock(&pointMutex);
-
-	if(numPoints==0)
-	{
-		mtx_unlock(&pointMutex);
-		return false;
-	}
-
-	numPoints--;
-	*point=points[numPoints].point;
-	*index=points[numPoints].index;
-
-	mtx_unlock(&pointMutex);
-
-	return true;
-}
-
-void RecreateSwapchain(void);
-bool CreateFramebuffers(uint32_t eye);
 
 matrix CubeTransform(const RigidBody_t *body)
 {
@@ -1012,52 +929,6 @@ void Thread_Main(void *arg)
 	}
 #endif
 
-#if 0
-	for(uint32_t i=0;i<numPoints;i++)
-	{
-		vec3 point=Vec3b(0.0f);
-		uint32_t index=0;
-
-		PopPoint(&point, &index);
-
-		struct
-		{
-			matrix mvp;
-			vec4 color;
-			vec4 verts[2];
-		} linePC;
-
-		linePC.mvp=perFrame[data->index].mainUBO[data->eye]->projection;
-		linePC.color=Vec4(1.0f, 0.0f, 0.0f, 1.0f);
-		linePC.verts[0]=Vec4_Vec3(Vec3(0.0f, 0.0f, -1.0), 1.0f);
-		linePC.verts[1]=Vec4_Vec3(point, 1.0f);
-
-		DrawLinePushConstant(data->perFrame[data->index].secCommandBuffer[data->eye], sizeof(linePC), &linePC);
-
-		const HRIR_Vertex_t *v0=&HRIRSphere.vertices[HRIRSphere.indices[3*index+0]];
-		const HRIR_Vertex_t *v1=&HRIRSphere.vertices[HRIRSphere.indices[3*index+1]];
-		const HRIR_Vertex_t *v2=&HRIRSphere.vertices[HRIRSphere.indices[3*index+2]];
-
-		struct
-		{
-			matrix mvp;
-			vec4 color;
-			vec4 verts[3];
-		} trianglePC;
-
-		trianglePC.mvp=perFrame[data->index].mainUBO[data->eye]->projection;
-
-		trianglePC.color=Vec4(1.0f, 0.0f, 0.0f, 1.0f);
-
-		trianglePC.verts[0]=Vec4_Vec3(v0->vertex, point.x);
-		trianglePC.verts[1]=Vec4_Vec3(v1->vertex, point.y);
-		trianglePC.verts[2]=Vec4_Vec3(v2->vertex, point.z);
-
-		DrawTrianglePushConstant(data->perFrame[data->index].secCommandBuffer[data->eye], sizeof(trianglePC), &trianglePC);
-	}
-#endif
-
-	//DrawCameraAxes(commandBuffer, index, eye, camera);
 	for(uint32_t i=0;i<NUM_ENEMY;i++)
 		DrawCameraAxes( data->perFrame[data->index].secCommandBuffer[data->eye], data->index, data->eye, enemy[i]);
 
@@ -1837,15 +1708,15 @@ static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 }
 
 // Render call from system main event loop
-void Render(void)
+void MainLoop(void)
 {
 	static uint32_t index=0, imageIndex[3]={ 0, 0, 0 };
 	static bool acousticTestKeyWasPressed=false;
 
 	Input_Update();
-	ClientNetwork_Update(GetClock(), fTimeStep);
+	ClientNetwork_Update(GetClock(), fDeltaTime);
 
-	const float frameDt=fmaxf(fTimeStep, 0.0001f);
+	const float frameDt=fmaxf(fDeltaTime, 0.0001f);
 
 	physicsJob.index=index;
 	physicsJob.deltaTime=frameDt;
@@ -2004,10 +1875,10 @@ void Render(void)
 		matrix mvp=MatrixScale(1.0f, -1.0f, 1.0f);
 
 		// Draw UI controls
-		UI_Draw(&UI, perFrame[index].commandBuffer, perFrame[index].descriptorPool, mvp, fTimeStep);
+		UI_Draw(&UI, perFrame[index].commandBuffer, perFrame[index].descriptorPool, mvp, fDeltaTime);
 
 		// Draw text in the compositing renderpass
-		Font_Print(&font, 16.0f, 0.0f, (float)xrContext.uiSwapchain.extent.height-16.0f, "FPS: %0.1f\n\x1B[33mFrame time: %0.3fms\nAudio time: %0.3fms\nPhysics time: %0.3fms", fps, fTimeStep*1000.0f, audioTime*1000.0f, physicsTime*1000.0f);
+		Font_Print(&font, 16.0f, 0.0f, (float)xrContext.uiSwapchain.extent.height-16.0f, "FPS: %0.1f\n\x1B[33mFrame time: %0.3fms\nAudio time: %0.3fms\nPhysics time: %0.3fms", fps, fDeltaTime*1000.0f, audioTime*1000.0f, physicsTime*1000.0f);
 
 		Font_Draw(&font, perFrame[index].commandBuffer, mvp);
 
@@ -2072,9 +1943,9 @@ void Render(void)
 			DBGPRINTF(DEBUG_WARNING, "vkQueuePresent out of date or suboptimal...\n");
 	}
 
-	UpdateLineGraph(&frameTimes, fTimeStep, fTimeStep);
-	UpdateLineGraph(&audioTimes, audioTime, fTimeStep);
-	UpdateLineGraph(&physicsTimes, physicsTime, fTimeStep);
+	UpdateLineGraph(&frameTimes, fDeltaTime, fDeltaTime);
+	UpdateLineGraph(&audioTimes, audioTime, fDeltaTime);
+	UpdateLineGraph(&physicsTimes, physicsTime, fDeltaTime);
 
 	index=(index+1)%FRAMES_IN_FLIGHT;
 }

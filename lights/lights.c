@@ -1,24 +1,22 @@
-#include <stddef.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include <string.h>
 #include <float.h>
 #include <math.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 #include "../math/math.h"
 #include "../model/bmodel.h"
-#include "../utils/id.h"
-#include "../utils/list.h"
+#include "../system/system.h"
 #include "../utils/animation.h"
 #include "../utils/entitylist.h"
+#include "../utils/id.h"
+#include "../utils/list.h"
 #include "../utils/pipeline.h"
+#include "../vulkan/vulkan.h"
 #include "../assetmanager.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "lights.h"
-
-extern VkuContext_t vkContext;
-extern AnimationSystem_t animationSystem;
 
 static const VkFormat shadowDepthFormat=VK_FORMAT_D32_SFLOAT;
 

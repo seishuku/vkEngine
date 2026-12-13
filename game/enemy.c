@@ -1,5 +1,5 @@
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include "../audio/audio.h"
 #include "../camera/camera.h"
 #include "../math/math.h"
@@ -8,10 +8,8 @@
 #include "../system/system.h"
 #include "../utils/entitylist.h"
 #include "../assetmanager.h"
+#include "../engine.h"
 #include "enemy.h"
-
-extern float fTimeStep;
-extern ParticleSystem_t particleSystem;
 
 void FireParticleEmitter(vec3 position, vec3 direction);
 void ExplodeEmitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle);
@@ -57,7 +55,7 @@ static void FaceTarget(Enemy_t *enemy, vec3 target)
 
 static void ApplyStrafe(Enemy_t *enemy)
 {
-	enemy->strafeTimer+=fTimeStep;
+	enemy->strafeTimer+=fDeltaTime;
 
 	if(enemy->strafeTimer>=enemy->strafeDuration)
 	{
@@ -143,7 +141,7 @@ static BTStatus_t ActHandleDead(Enemy_t *enemy, const EntityList_t *list, const 
 
 static BTStatus_t ActCoastStunned(Enemy_t *enemy, const EntityList_t *list, const Camera_t *player)
 {
-	enemy->stunTimer=fmaxf(0.0f, enemy->stunTimer-fTimeStep);
+	enemy->stunTimer=fmaxf(0.0f, enemy->stunTimer-fDeltaTime);
 	enemy->state=ENEMY_STATE_STUNNED;
 
 	return BT_SUCCESS;
@@ -180,7 +178,7 @@ static BTStatus_t ActAttack(Enemy_t *enemy, const EntityList_t *list, const Came
 
 	if(theta>ENEMY_ATTACK_ANGLE&&dist<ENEMY_ATTACK_RANGE)
 	{
-		enemy->fireCooldownTimer+=fTimeStep;
+		enemy->fireCooldownTimer+=fDeltaTime;
 
 		if(enemy->fireCooldownTimer>=enemy->fireCooldown)
 		{
@@ -213,7 +211,7 @@ static BTStatus_t ActSearch(Enemy_t *enemy, const EntityList_t *list, const Came
 	ApplyThrust(enemy, enemy->lastKnownPlayer.body.position, ENEMY_TRACK_FORCE*speedScale);
 	FaceTarget(enemy, enemy->lastKnownPlayer.body.position);
 
-	enemy->searchTimer+=fTimeStep;
+	enemy->searchTimer+=fDeltaTime;
 	enemy->state=(enemy->alertLevel>=ENEMY_ALERT_SUSPICIOUS)?ENEMY_STATE_SUSPICIOUS:ENEMY_STATE_SEARCHING;
 
     return BT_SUCCESS;
@@ -223,7 +221,7 @@ static BTStatus_t ActPatrol(Enemy_t *enemy, const EntityList_t *list, const Came
 {
 	if(enemy->patrolWaitTimer>0.0f)
 	{
-		enemy->patrolWaitTimer-=fTimeStep;
+		enemy->patrolWaitTimer-=fDeltaTime;
 		enemy->state=ENEMY_STATE_PATROLLING;
 
 		return BT_SUCCESS;
@@ -385,11 +383,11 @@ static void UpdateSensors(Enemy_t *enemy, const Camera_t *player)
 
 	if(dist<=ENEMY_SIGHT_DISTANCE&&theta>ENEMY_SIGHT_ANGLE)
 	{
-		enemy->alertLevel=fminf(1.0f, enemy->alertLevel+fTimeStep*ENEMY_ALERT_FILL_RATE);
+		enemy->alertLevel=fminf(1.0f, enemy->alertLevel+fDeltaTime*ENEMY_ALERT_FILL_RATE);
 		enemy->lastKnownPlayer=*player;
 	}
 	else
-		enemy->alertLevel=fmaxf(0.0f, enemy->alertLevel-fTimeStep*ENEMY_ALERT_DRAIN_RATE);
+		enemy->alertLevel=fmaxf(0.0f, enemy->alertLevel-fDeltaTime*ENEMY_ALERT_DRAIN_RATE);
 
 	if(prevAlert<ENEMY_ALERT_PURSUING&&enemy->alertLevel>=ENEMY_ALERT_PURSUING)
 		enemy->searchTimer=0.0f;

@@ -1,8 +1,9 @@
 #ifndef __LIST_H__
 #define __LIST_H__
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 typedef struct
 {

@@ -1,13 +1,12 @@
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include "../../system/system.h"
-#include "../../vulkan/vulkan.h"
-#include "../../utils/postprocess.h"
 #include "../../utils/pipeline.h"
+#include "../../utils/postprocess.h"
+#include "../../vulkan/vulkan.h"
+#include "../../engine.h"
 #include "../../perframe.h"
 #include "summed_area.h"
-
-extern VkuContext_t vkContext;
 
 typedef struct
 {

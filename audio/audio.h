@@ -6,6 +6,8 @@
 #include <stddef.h>
 #include "../math/math.h"
 
+extern float audioTime;
+
 #define AUDIO_SAMPLE_RATE 48000
 #define MAX_AUDIO_SAMPLES 4096
 #define MAX_STREAM_SAMPLES (MAX_AUDIO_SAMPLES*2)
@@ -142,8 +144,5 @@ bool AudioPipeWire_Init(void);
 void AudioPipeWire_Destroy(void);
 bool AudioWASAPI_Init(void);
 void AudioWASAPI_Destroy(void);
-
-//bool AudioPortAudio_Init(void);
-//void AudioPortAudio_Destroy(void);
 
 #endif

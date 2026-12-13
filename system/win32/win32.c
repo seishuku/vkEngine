@@ -1,18 +1,19 @@
-#include <windows.h>
 #include <hidusage.h>
-#include <xinput.h>
-#include <stdio.h>
-#include <stdint.h>
 #include <stdbool.h>
-#include "../../system/system.h"
-#include "../../vulkan/vulkan.h"
-#include "../../math/math.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <windows.h>
+#include <xinput.h>
 #include "../../camera/camera.h"
-#include "../../utils/config.h"
-#include "../../utils/list.h"
-#include "../../utils/event.h"
-#include "../../vr/vr.h"
 #include "../../input/input.h"
+#include "../../math/math.h"
+#include "../../system/system.h"
+#include "../../utils/config.h"
+#include "../../utils/event.h"
+#include "../../utils/list.h"
+#include "../../vr/vr.h"
+#include "../../vulkan/vulkan.h"
+#include "../../engine.h"
 
 MemZone_t *zone;
 
@@ -21,16 +22,9 @@ char szAppName[]="Vulkan";
 bool isDone=false;
 bool toggleFullscreen=true;
 
-extern XruContext_t xrContext;
+float fps=0.0f, fDeltaTime=0.0f, fTime=0.0f;
 
-extern VkInstance vkInstance;
-extern VkuContext_t vkContext;
-
-extern VkuSwapchain_t swapchain;
-
-float fps=0.0f, fTimeStep=0.0f, fTime=0.0f;
-
-void Render(void);
+void MainLoop(void);
 bool Init(void);
 void RecreateSwapchain(void);
 void Destroy(void);
@@ -575,19 +569,16 @@ int main(int argc, char **argv)
 			double startTime=GetClock();
 
 			Input_Update();
-			Render();
+			MainLoop();
 
-			fTimeStep=(float)(GetClock()-startTime);
-			fTime+=fTimeStep;
-
-			avgFPS+=1.0f/fTimeStep;
+			fDeltaTime=(float)(GetClock()-startTime);
+			fTime+=fDeltaTime;
+			avgFPS+=1.0f/fDeltaTime;
 
 			static uint32_t frameCount=0;
 
 			if(frameCount++>100)
 			{
-//				captureThisFrame=true;
-
 				fps=avgFPS/frameCount;
 				avgFPS=0.0f;
 				frameCount=0;

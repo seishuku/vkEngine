@@ -1,20 +1,17 @@
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
-#include "../perframe.h"
+#include "../font/font.h"
 #include "../math/math.h"
+#include "../perframe.h"
+#include "../system/system.h"
 #include "../utils/id.h"
 #include "../utils/list.h"
 #include "../utils/pipeline.h"
-#include "../font/font.h"
 #include "../vr/vr.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
 #include "ui.h"
-
-// external Vulkan data and font
-extern VkuContext_t vkContext;
-// ---
 
 typedef struct
 {

@@ -1,14 +1,13 @@
-#include <stdint.h>
 #include <stdbool.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
+#include <stdint.h>
 #include "../math/math.h"
+#include "../system/system.h"
 #include "../utils/pipeline.h"
 #include "../vr/vr.h"
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
 #include "../perframe.h"
 #include "linegraph.h"
-
-extern VkuContext_t vkContext;
 
 static Pipeline_t lineGraphPipeline;
 

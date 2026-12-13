@@ -7,22 +7,19 @@
 
 	SDF font design courtesy of Andr� van Kammen (https://www.shadertoy.com/view/4s3XDn)
 */
-#include <stdlib.h>
-#include <stdio.h>
 #include <stdarg.h>
-#include <string.h>
-#include <stdint.h>
 #include <stdbool.h>
-#include "../system/system.h"
-#include "../vulkan/vulkan.h"
-#include "../math/math.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "../font/font.h"
-#include "../perframe.h"
+#include "../math/math.h"
+#include "../system/system.h"
 #include "../vr/vr.h"
-
-// external Vulkan context data/functions for this module:
-extern VkuContext_t vkContext;
-// ---
+#include "../vulkan/vulkan.h"
+#include "../engine.h"
+#include "../perframe.h"
 
 bool Font_Init(Font_t *font, uint32_t width, uint32_t height, VkRenderPass renderPass)
 {

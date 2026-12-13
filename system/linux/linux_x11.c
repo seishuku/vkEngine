@@ -1,24 +1,25 @@
-#include <X11/Xlib.h>
-#include <X11/keysym.h>
-#include <X11/XKBlib.h>
-#include <X11/extensions/Xfixes.h>
-#include <X11/extensions/XInput2.h>
-#include <sys/time.h>
-#include <time.h>
-#include <strings.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include "../../system/system.h"
-#include "../../vulkan/vulkan.h"
-#include "../../math/math.h"
+#include <strings.h>
+#include <sys/time.h>
+#include <time.h>
+#include <X11/extensions/Xfixes.h>
+#include <X11/extensions/XInput2.h>
+#include <X11/keysym.h>
+#include <X11/XKBlib.h>
+#include <X11/Xlib.h>
 #include "../../camera/camera.h"
-#include "../../utils/config.h"
-#include "../../utils/list.h"
-#include "../../utils/event.h"
-#include "../../vr/vr.h"
 #include "../../input/input.h"
+#include "../../math/math.h"
+#include "../../system/system.h"
+#include "../../utils/config.h"
+#include "../../utils/event.h"
+#include "../../utils/list.h"
+#include "../../vr/vr.h"
+#include "../../vulkan/vulkan.h"
+#include "../../engine.h"
 
 MemZone_t *zone;
 
@@ -29,16 +30,9 @@ static int _xi_opcode=0;
 bool isDone=false;
 bool toggleFullscreen=true;
 
-extern XruContext_t xrContext;
+float fps=0.0f, fDeltaTime=0.0f, fTime=0.0f;
 
-extern VkInstance vkInstance;
-extern VkuContext_t vkContext;
-
-extern VkuSwapchain_t swapchain;
-
-float fps=0.0f, fTimeStep=0.0f, fTime=0.0f;
-
-void Render(void);
+void MainLoop(void);
 bool Init(void);
 void RecreateSwapchain(void);
 void Destroy(void);
@@ -254,11 +248,11 @@ static void EventLoop(void)
 
 		double StartTime=GetClock();
 		Input_Update();
-		Render();
+		MainLoop();
 
-		fTimeStep=(float)(GetClock()-StartTime);
-		fTime+=fTimeStep;
-		avgfps+=1.0f/fTimeStep;
+		fDeltaTime=(float)(GetClock()-StartTime);
+		fTime+=fDeltaTime;
+		avgfps+=1.0f/fDeltaTime;
 
 		// Average over 100 frames
 		static uint32_t Frames=0;
