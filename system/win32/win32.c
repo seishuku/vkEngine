@@ -1,8 +1,8 @@
+#include <windows.h>
 #include <hidusage.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <windows.h>
 #include <xinput.h>
 #include "../../camera/camera.h"
 #include "../../input/input.h"
