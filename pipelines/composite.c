@@ -11,6 +11,7 @@
 #include "../vulkan/vulkan.h"
 #include "../engine.h"
 #include "../perframe.h"
+#include "../render.h"
 #include "linegraph.h"
 #include "postprocess/bloom.h"
 #include "postprocess/summed_area.h"

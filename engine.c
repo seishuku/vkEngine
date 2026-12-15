@@ -62,9 +62,6 @@ XruContext_t xrContext;
 VkInstance vkInstance;
 VkuContext_t vkContext;
 
-// Per-frame data
-PerFrame_t perFrame[FRAMES_IN_FLIGHT];
-
 // Camera data
 Camera_t camera;
 frustum cameraFrustum;
@@ -1178,23 +1175,16 @@ void MainLoop(void)
 	EntityList_FrustumCull(&entityList, cameraFrustum);
 	EntityList_UpdateInstances(&entityList, index);
 
-	// Start recording the commands
-	vkBeginCommandBuffer(perFrame[index].commandBuffer, &(VkCommandBufferBeginInfo)
-	{
-		.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
-		.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
-	});
-
 	Lights_UpdateSSBO(&lights, index);
 	Lights_UpdateShadowMaps(&lights, perFrame[index].commandBuffer, &entityList, index, perFrame[index].descriptorPool);
 
 	// Update shadow depth map
 	ShadowUpdateMap(perFrame[index].commandBuffer, &entityList, index, perFrame[index].descriptorPool);
 
-	Render(index, 0, perFrame[index].headPose[0]);
+	Render(index, 0);
 
 	if(config.isVR)
-		Render(index, 1, perFrame[index].headPose[1]);
+		Render(index, 1);
 
 	// Final drawing compositing
 	CompositeDraw(imageIndex[0], index, 0);
@@ -1224,7 +1214,7 @@ void MainLoop(void)
 		// Draw UI controls
 		UI_Draw(&UI, perFrame[index].commandBuffer, perFrame[index].descriptorPool, mvp, fDeltaTime);
 
-		// Draw text in the compositing renderpass
+		// Draw text
 		Font_Print(&font, 16.0f, 0.0f, (float)xrContext.uiSwapchain.extent.height-16.0f, "FPS: %0.1f\n\x1B[33mFrame time: %0.3fms\nAudio time: %0.3fms\nPhysics time: %0.3fms", fps, fDeltaTime*1000.0f, audioTime*1000.0f, physicsTime*1000.0f);
 
 		Font_Draw(&font, perFrame[index].commandBuffer, mvp);
@@ -1238,8 +1228,6 @@ void MainLoop(void)
 
 	// Reset the font text collection for the next frame
 	Font_Reset(&font);
-
-	vkEndCommandBuffer(perFrame[index].commandBuffer);
 
 	// Wait for physics to finish before submitting frame
 	ThreadBarrier_Wait(&physicsThreadBarrier);
@@ -1502,13 +1490,13 @@ bool Init(void)
 	LoadingScreenAdvance(&loadingScreen);
 
 	// Create primary frame buffers, depth image
-	CreateFramebuffers(0);
+	RenderCreateFramebuffers(0);
 	CreateCompositeFramebuffers(0);
 
 	// Second eye framebuffer for VR
 	if(config.isVR)
 	{
-		CreateFramebuffers(1);
+		RenderCreateFramebuffers(1);
 		CreateCompositeFramebuffers(1);
 	}
 
@@ -1677,68 +1665,7 @@ bool Init(void)
 
 	cursorID=UI_AddCursor(&UI, Vec2(0.0f, 0.0f), 16.0f, Vec3b(1.0f), UI_CONTROL_VISIBLE);
 
-	// Other per-frame data
-	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
-	{
-		// Create needed fence and semaphore for rendering
-		// Wait fence for command queue, to signal when we can submit commands again
-		vkCreateFence(vkContext.device, &(VkFenceCreateInfo) {.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags=VK_FENCE_CREATE_SIGNALED_BIT }, VK_NULL_HANDLE, &perFrame[i].frameFence);
-
-		// Semaphore for image presentation, to signal when we can present again
-		vkCreateSemaphore(vkContext.device, &(VkSemaphoreCreateInfo) {.sType=VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext=VK_NULL_HANDLE }, VK_NULL_HANDLE, &perFrame[i].completeSemaphore);
-
-		// Per-frame descriptor pool for main thread
-		vkCreateDescriptorPool(vkContext.device, &(VkDescriptorPoolCreateInfo)
-		{
-			.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-			.maxSets=1024, // Max number of descriptor sets that can be allocated from this pool
-			.poolSizeCount=4,
-			.pPoolSizes=(VkDescriptorPoolSize[])
-			{
-				{
-					.type=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-					.descriptorCount=1024, // Max number of this descriptor type that can be in each descriptor set?
-				},
-				{
-					.type=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-					.descriptorCount=1024,
-				},
-				{
-					.type=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-					.descriptorCount=1024,
-				},
-				{
-					.type=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-					.descriptorCount=1024,
-				},
-			},
-		}, VK_NULL_HANDLE, &perFrame[i].descriptorPool);
-
-		// Create per-frame command pools
-		vkCreateCommandPool(vkContext.device, &(VkCommandPoolCreateInfo)
-		{
-			.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-			.flags=0,
-			.queueFamilyIndex=vkContext.graphicsQueueIndex,
-		}, VK_NULL_HANDLE, &perFrame[i].commandPool);
-
-		// Allocate the command buffers we will be rendering into
-		vkAllocateCommandBuffers(vkContext.device, &(VkCommandBufferAllocateInfo)
-		{
-			.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-			.commandPool=perFrame[i].commandPool,
-			.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-			.commandBufferCount=1,
-		}, &perFrame[i].commandBuffer);
-
-		vkAllocateCommandBuffers(vkContext.device, &(VkCommandBufferAllocateInfo)
-		{
-			.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-			.commandPool=perFrame[i].commandPool,
-			.level=VK_COMMAND_BUFFER_LEVEL_SECONDARY,
-			.commandBufferCount=2,
-		}, perFrame[i].secCommandBuffer);
-	}
+	RenderCreateFrameResources();
 
 	// Set up and initialize threads
 	for(uint32_t i=0;i<NUM_THREADS;i++)

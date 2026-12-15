@@ -4,6 +4,7 @@
 #include "../ui/ui.h"
 #include "../vulkan/vulkan.h"
 #include "../engine.h"
+#include "../render.h"
 #include "loadingscreen.h"
 
 void LoadingScreenAdvance(LoadingScreen_t *loadingScreen)

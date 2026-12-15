@@ -4,12 +4,19 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "math/math.h"
+#include "physics/physics.h"
+#include "system/threads.h"
+#include "vulkan/vulkan.h"
 
-#define NUM_THREADS 2
+extern VkuSwapchain_t swapchain;
 
 extern VkuImage_t colorImage[2];
 extern VkuImage_t depthImage[2];
 extern VkFramebuffer framebuffer[2];
+
+extern PerFrame_t perFrame[FRAMES_IN_FLIGHT];
+
+#define NUM_THREADS 2
 
 typedef struct
 {
@@ -31,12 +38,15 @@ matrix SphereTransform(const RigidBody_t *body);
 matrix AsteroidTransform(const RigidBody_t *body);
 matrix FighterTransform(const RigidBody_t *body);
 
-bool CreateFramebuffers(uint32_t eye);
-void RecreateSwapchain(void);
+bool RenderCreateFramebuffers(uint32_t eye);
+void RenderDestroyFramebuffers(void);
+void RenderCreateFrameResources(void);
+void RenderDestroyFrameResources(void);
+void RenderRecreateSwapchain(void);
 
 bool RenderBeginFrame(uint32_t index, uint32_t *imageIndex);
 bool RenderEndFrame(uint32_t index, uint32_t *imageIndex);
-void Render(uint32_t index, uint32_t eye, matrix headPose);
+void Render(uint32_t index, uint32_t eye);
 
 void Thread_Constructor(void *arg);
 void Thread_Destructor(void *arg);

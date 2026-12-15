@@ -31,9 +31,6 @@ extern VkuContext_t vkContext;
 
 extern XruContext_t xrContext;
 
-extern VkuSwapchain_t swapchain;
-extern VkuImage_t depthImage[2];
-
 extern Font_t font;
 extern UI_t UI;
 

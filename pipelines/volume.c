@@ -7,6 +7,7 @@
 #include "../assetmanager.h"
 #include "../engine.h"
 #include "../perframe.h"
+#include "../render.h"
 #include "shadow.h"
 #include "volume.h"
 

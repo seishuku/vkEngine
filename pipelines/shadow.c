@@ -13,6 +13,7 @@
 #include "../assetmanager.h"
 #include "../perframe.h"
 #include "../engine.h"
+#include "../render.h"
 #include "skybox.h"
 #include "shadow.h"
 

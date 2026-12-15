@@ -16,6 +16,7 @@
 #include "wayland/xdg-shell.h"
 #include "../../camera/camera.h"
 #include "../../engine.h"
+#include "../../render.h"
 #include "../../input/input.h"
 #include "../../math/math.h"
 #include "../../system/system.h"
@@ -36,7 +37,7 @@ float fps=0.0f, fDeltaTime=0.0f, fTime=0.0f;
 
 void MainLoop(void);
 bool Init(void);
-void RecreateSwapchain(void);
+void RenderRecreateSwapchain(void);
 void Destroy(void);
 
 double GetClock(void)

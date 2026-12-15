@@ -13,6 +13,7 @@
 #include "system/system.h"
 #include "assetmanager.h"
 #include "engine.h"
+#include "perframe.h"
 #include "render.h"
 
 #include "assembly.h"
@@ -25,10 +26,81 @@ VkuImage_t colorImage[2];
 VkuImage_t depthImage[2];
 VkFramebuffer framebuffer[2];
 
+// Per-frame data
+PerFrame_t perFrame[FRAMES_IN_FLIGHT];
+
 ThreadBarrier_t threadBarrier;
 ThreadData_t threadData[NUM_THREADS];
 ThreadWorker_t thread[NUM_THREADS];
 
+static void CreateDescriptorPool(VkDescriptorPool *descriptorPool)
+{
+	vkCreateDescriptorPool(vkContext.device, &(VkDescriptorPoolCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+		.maxSets=1024,
+		.poolSizeCount=4,
+		.pPoolSizes=(VkDescriptorPoolSize[])
+		{
+			{ .type=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount=1024 },
+			{ .type=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .descriptorCount=1024 },
+			{ .type=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount=1024 },
+			{ .type=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount=1024 },
+		},
+	}, VK_NULL_HANDLE, descriptorPool);
+}
+
+void RenderCreateFrameResources(void)
+{
+	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
+	{
+		vkCreateFence(vkContext.device, &(VkFenceCreateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+			.flags=VK_FENCE_CREATE_SIGNALED_BIT,
+		}, VK_NULL_HANDLE, &perFrame[i].frameFence);
+
+		vkCreateSemaphore(vkContext.device, &(VkSemaphoreCreateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+		}, VK_NULL_HANDLE, &perFrame[i].completeSemaphore);
+
+		CreateDescriptorPool(&perFrame[i].descriptorPool);
+
+		vkCreateCommandPool(vkContext.device, &(VkCommandPoolCreateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+			.queueFamilyIndex=vkContext.graphicsQueueIndex,
+		}, VK_NULL_HANDLE, &perFrame[i].commandPool);
+
+		vkAllocateCommandBuffers(vkContext.device, &(VkCommandBufferAllocateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+			.commandPool=perFrame[i].commandPool,
+			.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+			.commandBufferCount=1,
+		}, &perFrame[i].commandBuffer);
+
+		vkAllocateCommandBuffers(vkContext.device, &(VkCommandBufferAllocateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+			.commandPool=perFrame[i].commandPool,
+			.level=VK_COMMAND_BUFFER_LEVEL_SECONDARY,
+			.commandBufferCount=2,
+		}, perFrame[i].secCommandBuffer);
+	}
+}
+
+void RenderDestroyFrameResources(void)
+{
+	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
+	{
+		vkDestroyFence(vkContext.device, perFrame[i].frameFence, VK_NULL_HANDLE);
+		vkDestroySemaphore(vkContext.device, perFrame[i].completeSemaphore, VK_NULL_HANDLE);
+		vkDestroyDescriptorPool(vkContext.device, perFrame[i].descriptorPool, VK_NULL_HANDLE);
+		vkDestroyCommandPool(vkContext.device, perFrame[i].commandPool, VK_NULL_HANDLE);
+	}
+}
 
 matrix CubeTransform(const RigidBody_t *body)
 {
@@ -64,7 +136,7 @@ matrix FighterTransform(const RigidBody_t *body)
 	return MatrixMult(local, MatrixTranslatev(body->position));
 }
 
-bool CreateFramebuffers(uint32_t eye)
+bool RenderCreateFramebuffers(uint32_t eye)
 {
 	VkImageFormatProperties imageFormatProps;
 	VkResult result;
@@ -85,7 +157,7 @@ bool CreateFramebuffers(uint32_t eye)
 
 		if(result!=VK_SUCCESS)
 		{
-			DBGPRINTF(DEBUG_ERROR, "CreateFramebuffers: No suitable depth format found.\n");
+			DBGPRINTF(DEBUG_ERROR, "RenderCreateFramebuffers: No suitable depth format found.\n");
 			return false;
 		}
 	}
@@ -114,7 +186,7 @@ bool CreateFramebuffers(uint32_t eye)
 	return true;
 }
 
-void DestroyFramebuffers(void)
+void RenderDestroyFramebuffers(void)
 {
 	vkuDestroyImageBuffer(&vkContext, &colorImage[0]);
 	vkuDestroyImageBuffer(&vkContext, &depthImage[0]);
@@ -133,7 +205,7 @@ void DestroyFramebuffers(void)
 }
 
 // Rebuild Vulkan swapchain and related data
-void RecreateSwapchain(void)
+void RenderRecreateSwapchain(void)
 {
 	if(config.isVR)
 		return;
@@ -154,7 +226,7 @@ void RecreateSwapchain(void)
 	}
 
 	// swapchain, framebuffer, and depth buffer destruction
-	DestroyFramebuffers();
+	RenderDestroyFramebuffers();
 	DestroyCompositeFramebuffers();
 
 	// Recreate the swapchain, vkuCreateSwapchain will see that there is an existing swapchain and deal accordingly.
@@ -167,12 +239,12 @@ void RecreateSwapchain(void)
 	UI.size.y=(float)config.renderHeight;
 
 	// Recreate the framebuffer
-	CreateFramebuffers(0);
+	RenderCreateFramebuffers(0);
 	CreateCompositeFramebuffers(0);
 
 	if(config.isVR)
 	{
-		CreateFramebuffers(1);
+		RenderCreateFramebuffers(1);
 		CreateCompositeFramebuffers(1);
 	}
 }
@@ -191,7 +263,10 @@ bool RenderBeginFrame(uint32_t index, uint32_t *imageIndex)
 		}
 
 		if(!xruStartFrame(&xrContext, imageIndex))
+		{
 			xruEndFrame(&xrContext);
+			return false;
+		}
 
 		perFrame[index].projection[0]=xruGetEyeProjection(&xrContext, 0);
 		perFrame[index].projection[1]=xruGetEyeProjection(&xrContext, 1);
@@ -209,7 +284,7 @@ bool RenderBeginFrame(uint32_t index, uint32_t *imageIndex)
 			if(result==VK_ERROR_OUT_OF_DATE_KHR||result==VK_SUBOPTIMAL_KHR)
 			{
 				DBGPRINTF(DEBUG_WARNING, "Swapchain out of date or suboptimal... Rebuilding.\n");
-				RecreateSwapchain();
+				RenderRecreateSwapchain();
 			}
 			else
 				DBGPRINTF(DEBUG_ERROR, "vkAcquireNextImageKHR failed with error code %d\n", result);
@@ -230,11 +305,19 @@ bool RenderBeginFrame(uint32_t index, uint32_t *imageIndex)
 	vkResetDescriptorPool(vkContext.device, perFrame[index].descriptorPool, 0);
 	vkResetCommandPool(vkContext.device, perFrame[index].commandPool, 0);
 
+	vkBeginCommandBuffer(perFrame[index].commandBuffer, &(VkCommandBufferBeginInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+		.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+	});
+
 	return true;
 }
 
 bool RenderEndFrame(uint32_t index, uint32_t *imageIndex)
 {
+	vkEndCommandBuffer(perFrame[index].commandBuffer);
+
 	// Submit command queue
 	VkSubmitInfo SubmitInfo=
 	{
@@ -346,32 +429,7 @@ void Thread_Constructor(void *arg)
 				.commandBufferCount=1,
 			}, &data->perFrame[Frame].secCommandBuffer[eye]);
 
-			// Create a large descriptor pool, so I don't have to worry about readjusting for exactly what I have
-			vkCreateDescriptorPool(vkContext.device, &(VkDescriptorPoolCreateInfo)
-			{
-				.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-				.maxSets=1024, // Max number of descriptor sets that can be allocated from this pool
-				.poolSizeCount=4,
-				.pPoolSizes=(VkDescriptorPoolSize[])
-				{
-					{
-						.type=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-						.descriptorCount=1024, // Max number of this descriptor type that can be in each descriptor set?
-					},
-					{
-						.type=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-						.descriptorCount=1024,
-					},
-					{
-						.type=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-						.descriptorCount=1024,
-					},
-					{
-						.type=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-						.descriptorCount=1024,
-					},
-				},
-			}, VK_NULL_HANDLE, &data->perFrame[Frame].descriptorPool[eye]);
+			CreateDescriptorPool(&data->perFrame[Frame].descriptorPool[eye]);
 		}
 	}
 }
@@ -743,7 +801,7 @@ void Thread_Particles(void *arg)
 }
 
 // Render everything together, per-eye, per-frame index
-void Render(uint32_t index, uint32_t eye, matrix headPose)
+void Render(uint32_t index, uint32_t eye)
 {
 	// Copy projection matrix
 	perFrame[index].mainUBO[eye]->projection=perFrame[index].projection[eye];
