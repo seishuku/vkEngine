@@ -202,9 +202,6 @@ static void handleKey(void *data, struct wl_keyboard *wl_keyboard, uint32_t seri
 {
     xkb_keysym_t keysym=xkb_state_key_get_one_sym(xkbState, key+8);
 
-    if(keysym==XKB_KEY_Escape)
-        isDone=true;
-
 	Keycodes_t code=ConvertKeymap(keysym);
 	bool pressed=(state==WL_KEYBOARD_KEY_STATE_PRESSED);
 

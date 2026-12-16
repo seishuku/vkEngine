@@ -206,11 +206,21 @@ bool Event_Trigger(EventID ID, void *arg)
 				return true;
 			}
 
+			if(GameMenu_GetScreen(&gameMenu)!=GAME_MENU_HIDDEN)
+			{
+				if(key==KB_ESCAPE)
+					GameMenu_HandleEscape(&gameMenu);
+				return true;
+			}
+
 			switch(key)
 			{
 				// Toggle console
 				case KB_GRAVE_ACCENT:
 					console.active=!console.active;
+					break;
+				case KB_ESCAPE:
+					GameMenu_HandleEscape(&gameMenu);
 					break;
 
 				case KB_SPACE:
@@ -233,7 +243,10 @@ bool Event_Trigger(EventID ID, void *arg)
 						FireParticleEmitter(Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius)), camera.forward);
 					break;
 				case KB_O:		GenerateWorld();			break;
-				case KB_P:		pausePhysics=!pausePhysics; break;
+				case KB_P:
+					if(GameMenu_GetScreen(&gameMenu)==GAME_MENU_HIDDEN)
+						pausePhysics=!pausePhysics;
+					break;
 				case KB_W:		keys.forward=true;			break;
 				case KB_S:		keys.backward=true;			break;
 				case KB_A:		keys.left=true;				break;
@@ -354,7 +367,7 @@ bool Event_Trigger(EventID ID, void *arg)
 
 			if(activeID[0]!=UINT32_MAX&&mouseEvent->button&MOUSE_BUTTON_LEFT)
 				UI_ProcessControl(&UI, activeID[0], mousePosition[0]);
-			else if(mouseEvent->button&MOUSE_BUTTON_LEFT)
+			else if((mouseEvent->button&MOUSE_BUTTON_LEFT)&&GameMenu_GetScreen(&gameMenu)==GAME_MENU_HIDDEN)
 			{
 				camera.body.angularVelocity.x-=(float)mouseEvent->dy/200.0f;
 				camera.body.angularVelocity.y-=(float)mouseEvent->dx/200.0f;

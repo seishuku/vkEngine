@@ -14,6 +14,7 @@
 #include "game/asteroids.h"
 #include "game/character.h"
 #include "game/enemy.h"
+#include "game/menu.h"
 #include "image/image.h"
 #include "input/input.h"
 #include "lights/lights.h"
@@ -130,6 +131,7 @@ static TrackedAcousticSample_t trackedAcousticSamples[MAX_TRACKED_ACOUSTIC_SAMPL
 // UI Stuff
 Font_t font;
 UI_t UI;
+GameMenu_t gameMenu;
 
 uint32_t volumeID=UINT32_MAX;
 uint32_t cursorID=UINT32_MAX;
@@ -152,6 +154,53 @@ Console_t console;
 
 bool isControlPressed=false;
 bool pausePhysics=false;
+
+static void GameMenu_MainGame(void *userData)
+{
+	(void)userData;
+	pausePhysics=true;
+	GameMenu_ShowMain(&gameMenu);
+}
+
+static void GameMenu_NewGame(void *userData)
+{
+	(void)userData;
+	GenerateWorld();
+}
+
+static void GameMenu_PauseGame(void *userData)
+{
+	(void)userData;
+	pausePhysics=true;
+}
+
+static void GameMenu_ResumeGame(void *userData)
+{
+	(void)userData;
+	pausePhysics=false;
+}
+
+static void GameMenu_QuitGame(void *userData)
+{
+	(void)userData;
+	isDone=true;
+}
+
+static void PlayAcousticSample(Sample_t *sample, const vec3 source, const RigidBody_t *sourceBody);
+
+static void GameMenu_Boom(void *userData)
+{
+	(void)userData;
+	DBGPRINTF(DEBUG_ERROR, "BOOM.\n");
+	PlayAcousticSample(&AssetManager_GetAsset(assets, SOUND_EXPLODE1)->sound, Vec3_Addv(character.body.position, Vec3_Muls(character.facing, 10.0f)), NULL);
+}
+
+static const GameMenuActionBinding_t gameMenuActions[]=
+{
+	{ .name="boom", .callback=GameMenu_Boom },
+	{ .name="main", .callback=GameMenu_MainGame },
+	{ .name="newgame", .callback=GameMenu_NewGame }
+};
 
 Camera_t enemy[NUM_ENEMY];
 Enemy_t enemyAI[NUM_ENEMY];
@@ -1665,6 +1714,19 @@ bool Init(void)
 
 	cursorID=UI_AddCursor(&UI, Vec2(0.0f, 0.0f), 16.0f, Vec3b(1.0f), UI_CONTROL_VISIBLE);
 
+	if(!GameMenu_LoadDescription(&gameMenu, &UI, "assets/game.menu", (GameMenuCallbacks_t)
+	{
+		.onPause=GameMenu_PauseGame,
+		.onResume=GameMenu_ResumeGame,
+		.onQuit=GameMenu_QuitGame,
+		.actions=gameMenuActions,
+		.actionCount=sizeof(gameMenuActions)/sizeof(gameMenuActions[0]),
+	})||!GameMenu_Hide(&gameMenu))
+	{
+		DBGPRINTF(DEBUG_ERROR, "Init: Failed to initialize the game menu.\n");
+		return false;
+	}
+
 	RenderCreateFrameResources();
 
 	// Set up and initialize threads
@@ -1781,6 +1843,7 @@ void Destroy(void)
 	//////////
 
 	// UI destruction
+	GameMenu_Destroy(&gameMenu);
 	UI_Destroy(&UI);
 	//////////
 

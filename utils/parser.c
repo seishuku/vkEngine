@@ -252,15 +252,22 @@ bool Parser_Quoted(Parser_t *parser, char *buffer, size_t bufferSize)
 		return false;
 	}
 
-	if(token->type!=TOKEN_STRING)
+	if(token->type!=TOKEN_QUOTED)
 	{
-		Tokenizer_PrintToken("Unexpected token, expected string, got", token);
+		Tokenizer_PrintToken("Unexpected token, expected quoted string, got", token);
 		Zone_Free(zone, token);
 		return false;
 	}
 
-	strncpy(buffer, token->string, bufferSize-1);
-	buffer[bufferSize-1]='\0';
+	const size_t length=strlen(token->string);
+	if(bufferSize==0||length>=bufferSize)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Quoted string exceeds the buffer size.\n");
+		Zone_Free(zone, token);
+		return false;
+	}
+
+	memcpy(buffer, token->string, length+1);
 
 	Zone_Free(zone, token);
 	return true;

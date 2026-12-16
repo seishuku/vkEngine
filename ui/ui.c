@@ -202,7 +202,7 @@ uint32_t UI_TestHit(UI_t *UI, vec2 position)
 				{
 					// TODO: This could potentionally be an issue if the callback blocks
 					if(control->button.callback)
-						control->button.callback(NULL);
+						control->button.callback(control->button.callbackUserData);
 
 					return control->ID;
 				}
@@ -308,7 +308,7 @@ uint32_t UI_TestHit(UI_t *UI, vec2 position)
 							{
 								// TODO: This could potentionally be an issue if the callback blocks
 								if(child->button.callback)
-									child->button.callback(NULL);
+									child->button.callback(child->button.callbackUserData);
 
 								return child->ID;
 							}

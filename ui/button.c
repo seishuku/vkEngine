@@ -11,6 +11,11 @@
 // Returns an ID, or UINT32_MAX on failure.
 uint32_t UI_AddButton(UI_t *UI, vec2 position, vec2 size, vec3 color, UI_ControlVisibility visibility, const char *titleText, UIControlCallback callback)
 {
+	return UI_AddButtonWithUserData(UI, position, size, color, visibility, titleText, callback, NULL);
+}
+
+uint32_t UI_AddButtonWithUserData(UI_t *UI, vec2 position, vec2 size, vec3 color, UI_ControlVisibility visibility, const char *titleText, UIControlCallback callback, void *userData)
+{
 	uint32_t ID=ID_Generate(UI->baseID);
 
 	if(ID==UINT32_MAX||ID>=UI_HASHTABLE_MAX)
@@ -26,7 +31,8 @@ uint32_t UI_AddButton(UI_t *UI, vec2 position, vec2 size, vec3 color, UI_Control
 		.visibility=visibility,
 		.zOrder=0,
 		.button.size=size,
-		.button.callback=callback
+		.button.callback=callback,
+		.button.callbackUserData=userData,
 	};
 
 	if(!UI_AddControl(UI, &control))
@@ -76,6 +82,7 @@ bool UI_UpdateButton(UI_t *UI, uint32_t ID, vec2 position, vec2 size, vec3 color
 		control->visibility=visibility;
 		control->button.size=size;
 		control->button.callback=callback;
+		control->button.callbackUserData=NULL;
 
 		float textLength=Font_StringBaseWidth(titleText);
 		float textSize=fminf(control->button.size.x/textLength*0.8f, control->button.size.y*0.8f);
@@ -201,6 +208,11 @@ bool UI_UpdateButtonTitleText(UI_t *UI, uint32_t ID, const char *titleText)
 
 bool UI_UpdateButtonCallback(UI_t *UI, uint32_t ID, UIControlCallback callback)
 {
+	return UI_UpdateButtonCallbackWithUserData(UI, ID, callback, NULL);
+}
+
+bool UI_UpdateButtonCallbackWithUserData(UI_t *UI, uint32_t ID, UIControlCallback callback, void *userData)
+{
 	if(UI==NULL||ID==UINT32_MAX)
 		return false;
 
@@ -210,6 +222,7 @@ bool UI_UpdateButtonCallback(UI_t *UI, uint32_t ID, UIControlCallback callback)
 	if(control!=NULL&&control->type==UI_CONTROL_BUTTON)
 	{
 		control->button.callback=callback;
+		control->button.callbackUserData=userData;
 		return true;
 	}
 

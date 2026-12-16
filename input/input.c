@@ -45,6 +45,13 @@ void Input_Update(void)
 	camera.moveAxis=Vec3_Clamp(Vec3_Add(Event_GetKeyboardMove(), -leftThumbstick.x, 0.0f, leftThumbstick.y), -1.0f, 1.0f);
 	camera.rotateAxis=Vec3_Clamp(Vec3_Add(Event_GetKeyboardLook(), -rightThumbstick.y, -rightThumbstick.x, 0.0f), -1.0f, 1.0f);
 
+	const bool menuActive=GameMenu_GetScreen(&gameMenu)!=GAME_MENU_HIDDEN;
+	if(menuActive)
+	{
+		camera.moveAxis=Vec3b(0.0f);
+		camera.rotateAxis=Vec3b(0.0f);
+	}
+
 	// VR input update
 	// Check if VR is initialized
 	if(!xrContext.sessionRunning)
@@ -126,10 +133,13 @@ void Input_Update(void)
 		{
 			rightTriggerOnce=false;
 
-			vec4 rightOrientation=Vec4(input_state.vr.hand[1].orientation.x, input_state.vr.hand[1].orientation.y, input_state.vr.hand[1].orientation.z, input_state.vr.hand[1].orientation.w);
-			vec3 direction=Matrix3x3MultVec3(Vec3(0.0f, 0.0f, -1.0f), MatrixMult(QuatToMatrix(rightOrientation), MatrixInverse(perFrame[0].view)));
+			if(!menuActive)
+			{
+				vec4 rightOrientation=Vec4(input_state.vr.hand[1].orientation.x, input_state.vr.hand[1].orientation.y, input_state.vr.hand[1].orientation.z, input_state.vr.hand[1].orientation.w);
+				vec3 direction=Matrix3x3MultVec3(Vec3(0.0f, 0.0f, -1.0f), MatrixMult(QuatToMatrix(rightOrientation), MatrixInverse(perFrame[0].view)));
 
-			FireParticleEmitter(Vec3_Addv(camera.body.position, Vec3_Muls(direction, camera.body.radius)), direction);
+				FireParticleEmitter(Vec3_Addv(camera.body.position, Vec3_Muls(direction, camera.body.radius)), direction);
+			}
 		}
 
 		if(rightTrigger<0.25f&&!rightTriggerOnce)
@@ -138,8 +148,11 @@ void Input_Update(void)
 		const vec2 leftVRThumbstick=Input_GetVRThumbstick(0);
 		const vec2 rightVRThumbstick=Input_GetVRThumbstick(1);
 
-		camera.moveAxis=Vec3_Clamp(Vec3_Add(camera.moveAxis, -leftVRThumbstick.x, 0.0f, leftVRThumbstick.y), -1.0f, 1.0f);
-		camera.rotateAxis=Vec3_Clamp(Vec3_Add(camera.rotateAxis, -rightVRThumbstick.y, -rightVRThumbstick.x, 0.0f), -1.0f, 1.0f);
+		if(!menuActive)
+		{
+			camera.moveAxis=Vec3_Clamp(Vec3_Add(camera.moveAxis, -leftVRThumbstick.x, 0.0f, leftVRThumbstick.y), -1.0f, 1.0f);
+			camera.rotateAxis=Vec3_Clamp(Vec3_Add(camera.rotateAxis, -rightVRThumbstick.y, -rightVRThumbstick.x, 0.0f), -1.0f, 1.0f);
+		}
 	}
 }
 

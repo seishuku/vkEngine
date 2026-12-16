@@ -107,6 +107,7 @@ Where XXX.XXX.XXX.XXX is the remote IP.
 - Text rendering and text editing
 - Sprites (with animation), cursors and graph widgets
 - Virtual joystick component
+- Main and pause menus with definable submenus, checkboxes, and sliders (see `assets/game.menu`)
 - Keyboard and mouse input
 - In-game console
 

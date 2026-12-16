@@ -8,7 +8,6 @@
 #include "../utils/pipeline.h"
 #include "../utils/list.h"
 
-// Does the callback really need args? (userdata?)
 typedef void (*UIControlCallback)(void *arg);
 
 #define UI_CONTROL_WINDOW_TITLEBAR_HEIGHT 16.0f
@@ -78,6 +77,7 @@ typedef struct
 			uint32_t titleTextID;
 			vec2 size;
 			UIControlCallback callback;
+			void *callbackUserData;
 		} button;
 
 		// CheckBox type, should this also have a callback for flexibility?
@@ -203,7 +203,9 @@ float UI_GetBarGraphValue(UI_t *UI, uint32_t ID);
 float *UI_GetBarGraphValuePointer(UI_t *UI, uint32_t ID);
 
 uint32_t UI_AddButton(UI_t *UI, vec2 position, vec2 size, vec3 color, UI_ControlVisibility visibility, const char *titleText, UIControlCallback callback);
+uint32_t UI_AddButtonWithUserData(UI_t *UI, vec2 position, vec2 size, vec3 color, UI_ControlVisibility visibility, const char *titleText, UIControlCallback callback, void *userData);
 bool UI_UpdateButton(UI_t *UI, uint32_t ID, vec2 position, vec2 size, vec3 color, UI_ControlVisibility visibility, const char *titleText, UIControlCallback callback);
+bool UI_UpdateButtonCallbackWithUserData(UI_t *UI, uint32_t ID, UIControlCallback callback, void *userData);
 bool UI_UpdateButtonPosition(UI_t *UI, uint32_t ID, vec2 position);
 bool UI_UpdateButtonSize(UI_t *UI, uint32_t ID, vec2 size);
 bool UI_UpdateButtonColor(UI_t *UI, uint32_t ID, vec3 color);

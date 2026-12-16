@@ -1,0 +1,33 @@
+menu {
+	screen("subsubmenu") {
+		title("I'm a sub-sub-menu")
+		text("I do sub-sub-menu things")
+		button("Boom?", boom)
+		button("Back", back)
+	}
+
+	screen("submenu") {
+		title("I'm a sub-menu")
+		text("I do sub-menu things")
+		button("Another menu", subsubmenu)
+		slider("A slider", 0.0, 1.0, 0.123)
+		checkbox("A checkbox", false)
+		button("Back", back)
+	}
+
+	screen("main") {
+		title("vkEngine")
+		button("New game", newgame)
+		button("Resume", resume)
+		button("A sub-menu", submenu)
+		button("Quit", quit)
+	}
+
+	screen("pause") {
+		title("Paused")
+		button("Main Menu", main)
+		button("Resume", resume)
+		button("A sub-menu", submenu)
+		button("Quit", quit)
+	}
+}

@@ -7,6 +7,7 @@
 #include "console/console.h"
 #include "font/font.h"
 #include "game/enemy.h"
+#include "game/menu.h"
 #include "lights/lights.h"
 #include "math/math.h"
 #include "physics/particle.h"
@@ -33,6 +34,7 @@ extern XruContext_t xrContext;
 
 extern Font_t font;
 extern UI_t UI;
+extern GameMenu_t gameMenu;
 
 extern uint32_t consoleBackground;
 extern uint32_t colorShiftID;

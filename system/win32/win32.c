@@ -275,13 +275,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 					if(keyboard.VKey==0xFF)
 						break;
 
-					// Specific case for escape key to quit application
-					if(keyboard.VKey==VK_ESCAPE)
-					{
-						PostQuitMessage(0);
-						return 0;
-					}
-
 					// Specific case to remap the shift/control/alt virtual keys
 					if(keyboard.VKey==VK_SHIFT)
 						keyboard.VKey=MapVirtualKey(keyboard.MakeCode, MAPVK_VSC_TO_VK_EX);

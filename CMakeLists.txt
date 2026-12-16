@@ -26,6 +26,7 @@ set(PROJECT_SOURCES
 	"game/asteroids.c"
 	"game/character.c"
 	"game/enemy.c"
+	"game/menu.c"
 	"image/image.c"
 	"image/qoi.c"
 	"image/tga.c"

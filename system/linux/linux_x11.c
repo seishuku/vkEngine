@@ -226,12 +226,6 @@ static void EventLoop(void)
 						XIDeviceEvent *de=(XIDeviceEvent *)event.xcookie.data;
 						KeySym keysym=XkbKeycodeToKeysym(vkContext.display, (KeyCode)de->detail, 0, 0), temp;
 
-						if(keysym==XK_Escape)
-						{
-							isDone=true;
-							break;
-						}
-
 						Keycodes_t code=ConvertKeymap(keysym);
 						bool pressed=(event.xcookie.evtype==XI_KeyPress);
 
