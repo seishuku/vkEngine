@@ -34,7 +34,7 @@ function(buildShaders)
 
         add_custom_command(
             OUTPUT ${MARKER_FILE}
-            COMMAND ${PYTHON_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/embedPipelineShaders.py ${PIPELINE_FILE} --shader-path ${CMAKE_BINARY_DIR}/shaders
+            COMMAND ${Python_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/embedPipelineShaders.py ${PIPELINE_FILE} --shader-path ${CMAKE_BINARY_DIR}/shaders
             COMMAND ${CMAKE_COMMAND} -E touch ${MARKER_FILE}
             DEPENDS ${PROJECT_SOURCE_DIR}/tools/embedPipelineShaders.py ${PIPELINE_FILE} ${PIPELINE_SHADER_DEPENDENCIES}
             COMMENT "Embedding shaders into ${PIPELINE_FILE}..."

@@ -1,7 +1,8 @@
 include(FetchContent)
 
 function(fetchDeps)
-	find_package(Python COMPONENTS Interpreter)
+	find_package(Python REQUIRED COMPONENTS Interpreter)
+	set(Python_EXECUTABLE "${Python_EXECUTABLE}" PARENT_SCOPE)
 
 	find_package(Vulkan COMPONENTS glslc)
 	find_program(GLSLC NAMES glslc HINTS Vulkan::glslc)
