@@ -76,26 +76,44 @@ jobs:
           Write-Host $v
           if ($v -notmatch 'version (\d+)' -or [int]$Matches[1] -lt 22) { throw "Need clang-cl 22 or newer" }
 
+      # Runs the build and, if it stalls, prints what is running (with command
+      # lines and CPU time) before killing it, since a plain timeout kills the evidence.
+      - name: Write build watchdog
+        shell: pwsh
+        run: |
+          @'
+          param([int]$TimeoutSec = 420)
+          $p = Start-Process cmake -ArgumentList '--build','out/build/windows_x64_release','--','-v' -NoNewWindow -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+              Write-Host "=== Build still running after $TimeoutSec s, processes: ==="
+              Get-CimInstance Win32_Process |
+                  Where-Object { $_.Name -match 'ninja|cmake|clang|lld|llvm|lib\.exe|link|rc\.exe|cl\.exe|python|glslc' } |
+                  ForEach-Object {
+                      '{0} ppid={1} {2} cpu={3:N1}s' -f $_.ProcessId, $_.ParentProcessId, $_.Name, (($_.KernelModeTime + $_.UserModeTime) / 1e7)
+                      '    ' + $_.CommandLine
+                  }
+              taskkill /F /T /PID $p.Id | Out-Null
+              exit 1
+          }
+          exit $p.ExitCode
+          '@ | Set-Content -Path watchdog.ps1
+
       - name: Build and package
-        timeout-minutes: 15
+        timeout-minutes: 20
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSDIR=%%i"
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           set "PATH=C:\Program Files\LLVM\bin;%PATH%"
           clang-cl --version
+          rem Archive with MSVC's lib.exe rather than llvm-lib, which hangs on openxr_loader.lib
+          for /f "delims=" %%i in ('where lib.exe') do if not defined MSVC_LIB set "MSVC_LIB=%%i"
+          echo Using %MSVC_LIB%
           rem OpenXR's static loader forces the dynamic CRT, so use it everywhere and ship the VC++ runtime DLLs next to the exe
-          cmake --preset windows_x64_release -DCMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION=. || exit /b 1
-          cmake --build out/build/windows_x64_release -- -v || exit /b 1
+          cmake --preset windows_x64_release -DCMAKE_AR="%MSVC_LIB%" -DCMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION=. || exit /b 1
+          pwsh -NoProfile -File watchdog.ps1 || exit /b 1
           cpack --config out/build/windows_x64_release/CPackConfig.cmake -B dist || exit /b 1
-
-      # Only runs if the build step fails or times out, to show what was running
-      - name: Diagnostics
-        if: failure() || cancelled()
-        shell: pwsh
-        run: |
-          Get-Process | Where-Object { $_.Name -match 'clang|lld|lib|link|ninja|cmake|cl|python|xcopy|rc' } |
-            Select-Object Id, ProcessName, CPU, StartTime, Path | Format-Table -AutoSize | Out-String -Width 250
 
       - name: Match existing release naming
         shell: bash
