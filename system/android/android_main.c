@@ -16,6 +16,7 @@
 #include "../../vr/vr.h"
 #include "../../vulkan/vulkan.h"
 #include "../../../engine.h"
+#include "../../../render.h"
 
 MemZone_t *zone;
 
@@ -312,7 +313,7 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 				swapchain.swapchain=VK_NULL_HANDLE;
 
 				DBGPRINTF(DEBUG_ERROR, "New window surface... Rebuilding swapchain.\n");
-				RecreateSwapchain();
+				RenderRecreateSwapchain();
 				break;
 			}
 
@@ -464,7 +465,7 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 	    case APP_CMD_WINDOW_RESIZED:
 	    case APP_CMD_CONFIG_CHANGED:
 			if(appState.initialized&&appState.hasWindow)
-				RecreateSwapchain();
+				RenderRecreateSwapchain();
 		    break;
 
 	    case APP_CMD_LOST_FOCUS:
