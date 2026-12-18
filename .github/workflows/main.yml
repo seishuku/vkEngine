@@ -28,7 +28,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang ninja-build glslc libvulkan-dev \
-            libpipewire-0.3-dev libwayland-dev libxkbcommon-dev
+            libpipewire-0.3-dev libwayland-dev libxkbcommon-dev \
+            libx11-dev libxi-dev libxfixes-dev
 
       - name: Build and package
         run: |
@@ -64,11 +65,24 @@ jobs:
           "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION" >> $env:GITHUB_ENV
           "C:\VulkanSDK\$env:VULKAN_VERSION\Bin" >> $env:GITHUB_PATH
 
+      # The runner image's LLVM (20) is too old for the MSVC STL in VS 2026,
+      # which requires Clang 22 or newer.
+      - name: Install current LLVM
+        shell: pwsh
+        run: |
+          choco upgrade llvm -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "LLVM install failed" }
+          $v = (& "C:\Program Files\LLVM\bin\clang-cl.exe" --version | Select-Object -First 1)
+          Write-Host $v
+          if ($v -notmatch 'version (\d+)' -or [int]$Matches[1] -lt 22) { throw "Need clang-cl 22 or newer" }
+
       - name: Build and package
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSDIR=%%i"
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "PATH=C:\Program Files\LLVM\bin;%PATH%"
+          clang-cl --version
           rem Static CRT, so the zip doesn't need the VC++ redistributable
           cmake --preset windows_x64_release -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP=ON || exit /b 1
           cmake --build out/build/windows_x64_release || exit /b 1
