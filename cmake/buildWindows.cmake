@@ -32,8 +32,11 @@ function("buildWindows")
         ole32
         ws2_32
         xinput
-        stdc++
     )
+
+    if(MINGW)
+        target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC stdc++)
+    endif()
 
     if(CMAKE_C_COMPILER_ID MATCHES "MSVC")
         target_compile_options(${CMAKE_PROJECT_NAME} PUBLIC /experimental:c11atomics)
