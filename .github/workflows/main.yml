@@ -1,0 +1,137 @@
+name: Build and release
+
+on:
+  push:
+    branches: [master]
+    tags: ['vkEngine-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64,  runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build glslc libvulkan-dev \
+            libpipewire-0.3-dev libwayland-dev libxkbcommon-dev
+
+      - name: Build and package
+        run: |
+          cmake --preset linux_x64_release
+          cmake --build out/build/linux_x64_release
+          cpack --config out/build/linux_x64_release/CPackConfig.cmake -B dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86_64
+    runs-on: windows-latest
+    env:
+      VULKAN_VERSION: 1.4.341.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          curl.exe -fsSL --retry 3 -o vulkan-sdk.exe $url
+          if ($LASTEXITCODE -ne 0) { throw "Vulkan SDK download failed" }
+          $p = Start-Process .\vulkan-sdk.exe -Wait -PassThru -ArgumentList '--accept-licenses --default-answer --confirm-command install'
+          if ($p.ExitCode -ne 0) { throw "Vulkan SDK install failed: $($p.ExitCode)" }
+          "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\$env:VULKAN_VERSION\Bin" >> $env:GITHUB_PATH
+
+      - name: Build and package
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          rem Static CRT, so the zip doesn't need the VC++ redistributable
+          cmake --preset windows_x64_release -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP=ON || exit /b 1
+          cmake --build out/build/windows_x64_release || exit /b 1
+          cpack --config out/build/windows_x64_release/CPackConfig.cmake -B dist || exit /b 1
+
+      - name: Match existing release naming
+        shell: bash
+        run: for f in dist/*-AMD64.zip; do mv "$f" "${f%-AMD64.zip}-x86_64.zip"; done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86_64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  android:
+    name: Android aarch64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build glslc
+          # NDK version must match the one in CMakePresets.json
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
+            "ndk;30.0.14904198" "platforms;android-28" "build-tools;35.0.0"
+
+      - name: Build APK
+        run: |
+          cmake --preset android_arm64_release
+          cmake --build out/build/android_arm64_release
+          version=$(sed -n 's/^project(.*VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)
+          mkdir dist
+          cp vkEngine.apk "dist/vkEngine-${version}-Android-aarch64.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-aarch64
+          path: dist/*.apk
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, windows, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(ls dist/*.apk | sed 's/.*vkEngine-\(.*\)-Android.*/\1/')
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+            --title "Not a demo v${version}a"
