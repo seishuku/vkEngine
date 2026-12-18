@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <audioclient.h>
 #include <avrt.h>
+#include <propkeydef.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <guiddef.h>
 #include <mmdeviceapi.h>
