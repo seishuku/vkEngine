@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "../system/system.h"
+#include "../math/math.h"
 #include "vulkan.h"
 
 // Max number of device local heap slices
@@ -79,38 +80,32 @@ void vkuMemAllocator_Destroy(void)
 		vkuMem_Destroy(vkHeaps.context, &vkHeaps.deviceLocal[i]);
 }
 
+static inline size_t AlignUp(size_t value, size_t alignment)
+{
+	return (value+alignment-1)&~(alignment-1);
+}
+
 VkuMemBlock_t *vkuMemAllocator_Malloc(VkMemoryRequirements memoryRequirements)
 {
 	VkuMemBlock_t *block=NULL;
+	VkMemoryRequirements requirements=memoryRequirements;
+	requirements.alignment=max(requirements.alignment, vkHeaps.context->deviceProperties.properties.limits.bufferImageGranularity);
 
 	// Memory type bits doesn't normally work this way, but I'm slightly abusing it for heap selection.
 
 	// device local heap:
 	if(memoryRequirements.memoryTypeBits&VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
 	{
-		uint32_t heap=0;
-
-		while(1)
+		for(uint32_t i=0;i<VKU_MAX_LOCAL_HEAPS;i++)
 		{
-			// If the selected heap is valid
-			if(vkHeaps.deviceLocal[heap].deviceMemory)
-			{
-				// Attempt to allocate the memory
-				block=vkuMem_Malloc(&vkHeaps.deviceLocal[heap], memoryRequirements);
+			VkuMemZone_t *heapZone=&vkHeaps.deviceLocal[i];
 
-				// If it fails, try the next heap
-				if(block==NULL)
-				{
-					heap++;
-					continue;
-				}
-
-				break;
-			}
-			// Otherwise allocate a new heap and try again
-			else
+			if(!heapZone->deviceMemory)
 			{
-				if(!vkuMem_Init(vkHeaps.context, &vkHeaps.deviceLocal[heap], vkHeaps.context->localMemIndex, vkHeaps.localHeapSize))
+				// New heaps are at least big enough for this request
+				const size_t size=max(vkHeaps.localHeapSize, AlignUp(memoryRequirements.size, memoryRequirements.alignment));
+
+				if(!vkuMem_Init(vkHeaps.context, heapZone, vkHeaps.context->localMemIndex, size))
 				{
 					DBGPRINTF(DEBUG_ERROR, "Failed to allocate device local Vulkan memory.\n");
 					return NULL;
@@ -121,8 +116,12 @@ VkuMemBlock_t *vkuMemAllocator_Malloc(VkMemoryRequirements memoryRequirements)
 					DBGPRINTF(DEBUG_INFO, "Added local device heap - Local heap total size: %0.3fGB\n", (float)(vkHeaps.localHeapSize*vkHeaps.numDeviceLocal)/1000.0f/1000.0f/1000.0f);
 				}
 			}
-		}
 
+			block=vkuMem_Malloc(heapZone, memoryRequirements);
+
+			if(block)
+				break;
+		}
 	}
 	// host local heap:
 	else if(memoryRequirements.memoryTypeBits&(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT|VK_MEMORY_PROPERTY_HOST_CACHED_BIT))

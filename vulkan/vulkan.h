@@ -248,49 +248,6 @@ typedef struct
 	VkSemaphore waitSemaphore[VKU_MAX_FRAME_COUNT];
 } VkuSwapchain_t;
 
-typedef struct
-{
-	VkDevice device;
-	VkRenderPass renderPass;
-
-	VkFramebuffer framebuffer;
-
-	uint32_t numAttachments;
-	VkImageView attachments[VKU_MAX_FRAMEBUFFER_ATTACHMENTS];
-} VkuFramebuffer_t;
-
-typedef enum
-{
-	VKU_RENDERPASS_ATTACHMENT_INPUT=0,
-	VKU_RENDERPASS_ATTACHMENT_COLOR,
-	VKU_RENDERPASS_ATTACHMENT_DEPTH,
-	VKU_RENDERPASS_ATTACHMENT_RESOLVE
-} VkuRenderPassAttachmentType;
-
-typedef struct
-{
-	VkuRenderPassAttachmentType type;
-	VkFormat format;
-	VkSampleCountFlagBits samples;
-	VkAttachmentLoadOp loadOp;
-	VkAttachmentStoreOp storeOp;
-	VkImageLayout subpassLayout;
-	VkImageLayout finalLayout;
-} VkuRenderPassAttachments_t;
-
-typedef struct
-{
-	VkDevice device;
-
-	VkRenderPass renderPass;
-
-	uint32_t numAttachments;
-	VkuRenderPassAttachments_t attachments[VKU_MAX_RENDERPASS_ATTACHMENTS];
-
-	uint32_t numSubpassDependencies;
-	VkSubpassDependency subpassDependencies[VKU_MAX_RENDERPASS_SUBPASS_DEPENDENCIES];
-} VkuRenderPass_t;
-
 uint32_t vkuMemoryTypeFromProperties(VkPhysicalDeviceMemoryProperties memory_properties, uint32_t typeBits, VkFlags requirements_mask);
 
 VkBool32 vkuCreateImageBuffer(VkuContext_t *context, VkuImage_t *image, VkImageCreateInfo *imageInfo, VkFlags requirementsMask);
@@ -328,11 +285,17 @@ VkBool32 vkuInitDescriptorSet(VkuDescriptorSet_t *descriptorSet, VkDevice device
 VkBool32 vkuAssembleDescriptorSetLayout(VkuDescriptorSet_t *descriptorSet);
 VkBool32 vkuAllocateUpdateDescriptorSet(VkuDescriptorSet_t *descriptorSet, VkDescriptorPool descriptorPool);
 
-bool vkuMem_Init(VkuContext_t *context, VkuMemZone_t *zone, uint32_t typeIndex, size_t size);
+bool vkuMem_Init(VkuContext_t *context, VkuMemZone_t *vkZone, uint32_t typeIndex, size_t size);
 void vkuMem_Destroy(VkuContext_t *context, VkuMemZone_t *vkZone);
 void vkuMem_Free(VkuMemZone_t *vkZone, VkuMemBlock_t *ptr);
 VkuMemBlock_t *vkuMem_Malloc(VkuMemZone_t *vkZone, VkMemoryRequirements requirements);
 void vkuMem_Print(VkuMemZone_t *vkZone);
+
+bool vkuMemAllocator_Init(VkuContext_t *context);
+void vkuMemAllocator_Destroy(void);
+VkuMemBlock_t *vkuMemAllocator_Malloc(VkMemoryRequirements memoryRequirements);
+void vkuMemAllocator_Free(VkuMemBlock_t *block);
+void vkuMemAllocator_Print(void);
 
 VkBool32 vkuCreateInstance(VkInstance *instance, const char *extensions[], const uint32_t extensionCount);
 void vkuDestroyInstance(VkInstance instance);
@@ -342,20 +305,5 @@ void vkuDestroyContext(VkInstance instance, VkuContext_t *context);
 
 VkBool32 vkuCreateSwapchain(VkuContext_t *context, VkuSwapchain_t *swapchain, VkBool32 vSync);
 void vkuDestroySwapchain(VkuContext_t *context, VkuSwapchain_t *swapchain);
-
-VkBool32 vkuFramebufferAddAttachment(VkuFramebuffer_t *framebuffer, VkImageView attachment);
-VkBool32 vkuInitFramebuffer(VkuFramebuffer_t *framebuffer, VkuContext_t *context, VkRenderPass renderPass);
-VkBool32 vkuFramebufferCreate(VkuFramebuffer_t *framebuffer, VkExtent2D size);
-
-VkBool32 vkuRenderPass_AddAttachment(VkuRenderPass_t *renderPass, VkuRenderPassAttachmentType type, VkFormat format, VkSampleCountFlagBits samples, VkAttachmentLoadOp loadOp, VkAttachmentStoreOp storeOp, VkImageLayout subpassLayout, VkImageLayout finalLayout);
-VkBool32 vkuRenderPass_AddSubpassDependency(VkuRenderPass_t *renderPass, uint32_t sourceSubpass, uint32_t destinationSubpass, VkPipelineStageFlags sourceStageMask, VkPipelineStageFlags destinationStageMask, VkAccessFlags sourceAccessMask, VkAccessFlags destinationAccessMask, VkDependencyFlags dependencyFlags);
-VkBool32 vkuInitRenderPass(VkuContext_t *context, VkuRenderPass_t *renderPass);
-VkBool32 vkuCreateRenderPass(VkuRenderPass_t *renderPass);
-
-bool vkuMemAllocator_Init(VkuContext_t *context);
-void vkuMemAllocator_Destroy(void);
-VkuMemBlock_t *vkuMemAllocator_Malloc(VkMemoryRequirements memoryRequirements);
-void vkuMemAllocator_Free(VkuMemBlock_t *block);
-void vkuMemAllocator_Print(void);
 
 #endif

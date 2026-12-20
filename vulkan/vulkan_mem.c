@@ -138,6 +138,31 @@ void vkuMem_Free(VkuMemZone_t *vkZone, VkuMemBlock_t *block)
 	}
 }
 
+static VkuMemBlock_t *vkuMem_SplitBlock(VkuMemZone_t *vkZone, VkuMemBlock_t *block, size_t size)
+{
+	VkuMemBlock_t *newBlock=(VkuMemBlock_t *)Zone_Malloc(zone, sizeof(VkuMemBlock_t));
+
+	if(newBlock==NULL)
+		return NULL;
+
+	newBlock->offset=block->offset+size;
+	newBlock->size=block->size-size;
+	newBlock->free=true;
+	newBlock->deviceMemory=vkZone->deviceMemory;
+	newBlock->mappedPointer=vkZone->mappedPointer?(void *)((uint8_t *)vkZone->mappedPointer+newBlock->offset):NULL;
+
+	newBlock->prev=block;
+	newBlock->next=block->next;
+
+	if(block->next)
+		block->next->prev=newBlock;
+
+	block->next=newBlock;
+	block->size=size;
+
+	return newBlock;
+}
+
 static inline size_t AlignUp(size_t value, size_t alignment)
 {
 	return (value+alignment-1)&~(alignment-1);
@@ -145,59 +170,45 @@ static inline size_t AlignUp(size_t value, size_t alignment)
 
 VkuMemBlock_t *vkuMem_Malloc(VkuMemZone_t *vkZone, VkMemoryRequirements memoryRequirements)
 {
-	const size_t minimumBlockSize=memoryRequirements.alignment;
+	const size_t alignment=memoryRequirements.alignment;
+	const size_t alignedSize=AlignUp(memoryRequirements.size, alignment);
 
-	// Align size to the memory requirements
-	const size_t alignedSize=AlignUp(memoryRequirements.size, memoryRequirements.alignment);
-
-	VkuMemBlock_t *baseBlock=vkZone->blocks;
-
-	while(baseBlock!=NULL)
+	for(VkuMemBlock_t *block=vkZone->blocks;block!=NULL;block=block->next)
 	{
-		if(baseBlock->free&&baseBlock->size>=alignedSize)
+		if(!block->free)
+			continue;
+
+		const size_t padding=AlignUp(block->offset, alignment)-block->offset;
+
+		if(block->size<padding+alignedSize)
+			continue;
+
+		// Split off the unaligned lead-in as its own free block
+		if(padding>0)
 		{
-			const size_t remainingSize=baseBlock->size-alignedSize;
+			VkuMemBlock_t *aligned=vkuMem_SplitBlock(vkZone, block, padding);
 
-			// Check if we can split the block and ensure alignment for the new block
-			if(remainingSize>=minimumBlockSize)
-			{
-				// Create a new free space block from the extra space
-				VkuMemBlock_t *newBlock=(VkuMemBlock_t *)Zone_Malloc(zone, sizeof(VkuMemBlock_t));
+			if(aligned==NULL)
+				return NULL;
 
-				// Align the new block's offset
-				newBlock->offset=baseBlock->offset+alignedSize;
-				newBlock->size=remainingSize;
-				newBlock->free=true;
-				newBlock->deviceMemory=vkZone->deviceMemory;
+			block=aligned;
+		}
 
-				if(vkZone->mappedPointer)
-					newBlock->mappedPointer=(void *)((uint8_t *)vkZone->mappedPointer+newBlock->offset);
+		// Split off the tail if there's room for another block
+		if(block->size-alignedSize>=alignment)
+			vkuMem_SplitBlock(vkZone, block, alignedSize);   // if this fails, the block just keeps its slack
 
-				newBlock->prev=baseBlock;
-				newBlock->next=baseBlock->next;
+		block->free=false;
 
-				if(baseBlock->next)
-					baseBlock->next->prev=newBlock;
-
-				baseBlock->next=newBlock;
-				baseBlock->size=alignedSize;
-			}
-
-			// Mark the base block as used and readjust offset and mapped pointer as needed
-			baseBlock->free=false;
-			baseBlock->offset=AlignUp(baseBlock->offset, memoryRequirements.alignment);
-
-			if(vkZone->mappedPointer)
-				baseBlock->mappedPointer=(void *)((uint8_t *)vkZone->mappedPointer+baseBlock->offset);
+		if(vkZone->mappedPointer)
+			block->mappedPointer=(void *)((uint8_t *)vkZone->mappedPointer+block->offset);
 
 #ifdef _DEBUG
 			DBGPRINTF(DEBUG_WARNING, "Vulkan mem allocate block - Location offset: %zu Size: %0.3fKB\n",
-					  baseBlock->offset, (float)baseBlock->size/1000.0f);
+					  block->offset, (float)block->size/1000.0f);
 #endif
-			return baseBlock;
-		}
 
-		baseBlock=baseBlock->next;
+		return block;
 	}
 
 	DBGPRINTF(DEBUG_WARNING, "Vulkan mem: Unable to find large enough free block.\n");

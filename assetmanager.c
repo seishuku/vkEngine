@@ -41,7 +41,6 @@ AssetManager_t assets[]=
 	{ TEXTURE_CUBE_NORMAL,      	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
 	{ TEXTURE_FOX,					ASSET_TEXTURE,		"assets/fox.tga",					IMAGE_NEAREST },
 	{ TEXTURE_CROSSHAIR,        	ASSET_TEXTURE,		"assets/crosshair.qoi",				IMAGE_NONE },
-	// TODO: If I load this before the fox, the fox has corruption, if I load the fox before... Everything is fine? Why?
 	{ TEXTURE_CONSOLEBG,			ASSET_TEXTURE,		"assets/splash.qoi",				IMAGE_NONE },
 	
 	{ MODEL_ASTEROID1,          	ASSET_MODEL,		"assets/models/asteroid1.bmodel" },
