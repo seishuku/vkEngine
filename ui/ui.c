@@ -27,11 +27,20 @@ static bool UI_VulkanPipeline(UI_t *UI)
 		return false;
 
 	// Create a dummy blank image for binding to descriptor sets when no texture is needed
-	if(!vkuCreateImageBuffer(&vkContext, &UI->blankImage,
-	   VK_IMAGE_TYPE_2D, VK_FORMAT_B8G8R8A8_UNORM, 1, 1, 1, 1, 1,
-	   VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
-	   VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-	   VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0))
+	if(!vkuCreateImageBuffer(&vkContext, &UI->blankImage, &(VkImageCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+		.imageType=VK_IMAGE_TYPE_2D,
+		.format=VK_FORMAT_B8G8R8A8_UNORM,
+		.mipLevels=1,
+		.arrayLayers=1,
+		.extent.width=1,
+		.extent.height=1,
+		.extent.depth=1,
+		.samples=VK_SAMPLE_COUNT_1_BIT,
+		.tiling=VK_IMAGE_TILING_OPTIMAL,
+		.usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT
+	}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
 		return VK_FALSE;
 
 	VkCommandBuffer commandBuffer=vkuOneShotCommandBufferBegin(&vkContext);

@@ -28,32 +28,12 @@ uint32_t vkuMemoryTypeFromProperties(VkPhysicalDeviceMemoryProperties memoryProp
 	return 0;
 }
 
-VkBool32 vkuCreateImageBuffer(VkuContext_t *context, VkuImage_t *image,
-	VkImageType imageType, VkFormat format, uint32_t mipLevels, uint32_t layers, uint32_t width, uint32_t height, uint32_t depth, 
-	VkSampleCountFlagBits samples, VkImageTiling tiling, VkBufferUsageFlags flags, VkFlags requirementsMask, VkImageCreateFlags createFlags)
+VkBool32 vkuCreateImageBuffer(VkuContext_t *context, VkuImage_t *image, VkImageCreateInfo *imageInfo, VkFlags requirementsMask)
 {
-	if(context==NULL||image==NULL)
-		return false;
+	if(context==NULL||image==NULL||imageInfo==NULL)
+		return VK_FALSE;
 
-	VkImageCreateInfo imageInfo=
-	{
-		.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-		.imageType=imageType,
-		.format=format,
-		.mipLevels=mipLevels,
-		.arrayLayers=layers,
-		.samples=samples,
-		.tiling=tiling,
-		.usage=flags,
-		.sharingMode=VK_SHARING_MODE_EXCLUSIVE,
-		.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED,
-		.extent.width=width,
-		.extent.height=height,
-		.extent.depth=depth,
-		.flags=createFlags,
-	};
-
-	if(vkCreateImage(context->device, &imageInfo, NULL, &image->image)!=VK_SUCCESS)
+	if(vkCreateImage(context->device, imageInfo, NULL, &image->image)!=VK_SUCCESS)
 		return VK_FALSE;
 
 	VkMemoryRequirements memoryRequirements;
@@ -98,7 +78,20 @@ VkBool32 vkuCreateTexture2D(VkuContext_t *context, VkuImage_t *image, uint32_t w
 	}
 
 	// Create the image buffer and memory
-	if(!vkuCreateImageBuffer(context, image, VK_IMAGE_TYPE_2D, format, 1, 1, width, height, 1, samples, VK_IMAGE_TILING_OPTIMAL, usageFlags, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0))
+	if(!vkuCreateImageBuffer(context, image, &(VkImageCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+		.imageType=VK_IMAGE_TYPE_2D,
+		.format=format,
+		.mipLevels=1,
+		.arrayLayers=1,
+		.extent.width=width,
+		.extent.height=height,
+		.extent.depth=1,
+		.samples=samples,
+		.tiling=VK_IMAGE_TILING_OPTIMAL,
+		.usage=usageFlags
+	}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
 		return VK_FALSE;
 
 	// Create image view for the image buffer
@@ -153,7 +146,20 @@ VkBool32 vkuCreateTexture3D(VkuContext_t *context, VkuImage_t *image, uint32_t w
 	}
 
 	// Create the image buffer and memory
-	if(!vkuCreateImageBuffer(context, image, VK_IMAGE_TYPE_3D, format, 1, 1, width, height, depth, samples, VK_IMAGE_TILING_OPTIMAL, usageFlags, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0))
+	if(!vkuCreateImageBuffer(context, image, &(VkImageCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+		.imageType=VK_IMAGE_TYPE_3D,
+		.format=format,
+		.mipLevels=1,
+		.arrayLayers=1,
+		.extent.width=width,
+		.extent.height=height,
+		.extent.depth=depth,
+		.samples=samples,
+		.tiling=VK_IMAGE_TILING_OPTIMAL,
+		.usage=usageFlags
+	}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
 		return VK_FALSE;
 
 	// Create image view for the image buffer

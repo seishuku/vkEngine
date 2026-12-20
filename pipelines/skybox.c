@@ -52,7 +52,21 @@ bool CreateSkyboxPipeline(void)
 	VkImageAspectFlags aspectFlags=VK_IMAGE_ASPECT_COLOR_BIT;
 	VkFormat format=VK_FORMAT_R16G16B16A16_SFLOAT;
 
-	if(!vkuCreateImageBuffer(&vkContext, &skyboxTex, VK_IMAGE_TYPE_2D, format, 1, 6, skyboxWidth, skyboxHeight, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL, usageFlags, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT))
+	if(!vkuCreateImageBuffer(&vkContext, &skyboxTex, &(VkImageCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+		.flags=VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT,
+		.imageType=VK_IMAGE_TYPE_2D,
+		.format=format,
+		.mipLevels=1,
+		.arrayLayers=6,
+		.extent.width=skyboxWidth,
+		.extent.height=skyboxHeight,
+		.extent.depth=1,
+		.samples=VK_SAMPLE_COUNT_1_BIT,
+		.tiling=VK_IMAGE_TILING_OPTIMAL,
+		.usage=usageFlags
+	}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
 		return VK_FALSE;
 
 	VkCommandBuffer commandBuffer=vkuOneShotCommandBufferBegin(&vkContext);

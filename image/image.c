@@ -938,12 +938,21 @@ VkBool32 Image_Upload(VkuContext_t *context, VkuImage_t *image, const char *file
 			mipLevels=ComputeLog(max(image->width, image->height))+1;
 
 		// Create the GPU side image memory buffer
-		vkuCreateImageBuffer(context, image,
-							 VK_IMAGE_TYPE_2D, format, mipLevels, 6, Out.width, Out.height, 1, VK_SAMPLE_COUNT_1_BIT,
-							 format==VK_FORMAT_R32G32B32A32_SFLOAT?VK_IMAGE_TILING_LINEAR:VK_IMAGE_TILING_OPTIMAL,
-							 VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-							 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-							 VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT);
+		vkuCreateImageBuffer(context, image, &(VkImageCreateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+			.flags=VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT,
+			.imageType=VK_IMAGE_TYPE_2D,
+			.format=format,
+			.mipLevels=mipLevels,
+			.arrayLayers=6,
+			.extent.width=Out.width,
+			.extent.height=Out.height,
+			.extent.depth=1,
+			.samples=VK_SAMPLE_COUNT_1_BIT,
+			.tiling=format==VK_FORMAT_R32G32B32A32_SFLOAT?VK_IMAGE_TILING_LINEAR:VK_IMAGE_TILING_OPTIMAL,
+			.usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT
+		}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
 		// Start a one shot command buffer
 		commandBuffer=vkuOneShotCommandBufferBegin(context);
@@ -1000,11 +1009,20 @@ VkBool32 Image_Upload(VkuContext_t *context, VkuImage_t *image, const char *file
 		if(flags&IMAGE_MIPMAP)
 			mipLevels=ComputeLog(max(image->width, image->height))+1;
 
-		if(!vkuCreateImageBuffer(context, image,
-		   VK_IMAGE_TYPE_2D, format, mipLevels, 1, image->width, image->height, 1,
-		   VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
-		   VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-		   VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0))
+		if(!vkuCreateImageBuffer(context, image, &(VkImageCreateInfo)
+		{
+			.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+			.imageType=VK_IMAGE_TYPE_2D,
+			.format=format,
+			.mipLevels=mipLevels,
+			.arrayLayers=1,
+			.extent.width=image->width,
+			.extent.height=image->height,
+			.extent.depth=1,
+			.samples=VK_SAMPLE_COUNT_1_BIT,
+			.tiling=VK_IMAGE_TILING_OPTIMAL,
+			.usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT
+		}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
 			return VK_FALSE;
 
 		// Start a one shot command buffer

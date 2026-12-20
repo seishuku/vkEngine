@@ -303,7 +303,20 @@ static bool CreateShadowMaps(Lights_t *lights, uint32_t numShadows, uint32_t sha
 			return false;
 	}
 
-	if(!vkuCreateImageBuffer(&vkContext, &lights->shadowDepth, VK_IMAGE_TYPE_2D, shadowDepthFormat, 1, numLayers, shadowSize, shadowSize, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0))
+	if(!vkuCreateImageBuffer(&vkContext, &lights->shadowDepth, &(VkImageCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+		.imageType=VK_IMAGE_TYPE_2D,
+		.format=shadowDepthFormat,
+		.mipLevels=1,
+		.arrayLayers=numLayers,
+		.extent.width=shadowSize,
+		.extent.height=shadowSize,
+		.extent.depth=1,
+		.samples=VK_SAMPLE_COUNT_1_BIT,
+		.tiling=VK_IMAGE_TILING_OPTIMAL,
+		.usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
+	}, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
 		return false;
 
 	vkCreateImageView(vkContext.device, &(VkImageViewCreateInfo)
