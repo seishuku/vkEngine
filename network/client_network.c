@@ -96,6 +96,8 @@ static uint32_t     lastServerTick=0;
 static uint32_t     lastAckedEventSeq=0;
 static uint32_t     pendingAckSeq=0;
 static bool         hasPendingAck=false;
+static bool         hasServerTick=false;
+static bool         hasAckedEventSeq=false;
 
 static double       lastStatusSend=0.0;
 
@@ -104,16 +106,7 @@ static NetEventQueue_t clientEventQueue;
 
 static Entity_t *FindEntityByLocalID(uint32_t localID)
 {
-    if(localID==NET_INVALID_ID)
-        return NULL;
-
-    for(uint32_t i=0;i<entityList.entityCount;i++)
-    {
-        if(entityList.entities[i].ID==localID)
-            return &entityList.entities[i];
-    }
-
-    return NULL;
+    return EntityList_FindByID(&entityList, localID);
 }
 
 static Entity_t *FindEntityByNetID(uint32_t netID)
@@ -123,6 +116,12 @@ static Entity_t *FindEntityByNetID(uint32_t netID)
 
 static void SpawnEntity(uint32_t netID, EntityObjectType_e objectType, uint32_t extra, vec3 position, vec3 velocity, vec4 orientation, float radius)
 {
+    if(netID>=ID_MAX)
+    {
+        DBGPRINTF(DEBUG_WARNING, "ClientNetwork: SPAWN for invalid net ID %u\n", netID);
+        return;
+    }
+
     // Don't spawn if already mapped
     if(netIDMapped[netID])
         return;
@@ -207,10 +206,11 @@ static void HandleUpdate(uint8_t **pBuffer, float dt)
     uint32_t tick=Deserialize_uint32(pBuffer);
 
     // Drop stale packets
-    if(tick<lastServerTick)
+    if(hasServerTick&&tick!=lastServerTick&&NetSequence_IsNewer(lastServerTick, tick))
         return;
 
     lastServerTick=tick;
+    hasServerTick=true;
 
     uint32_t count=Deserialize_uint32(pBuffer);
 
@@ -258,8 +258,12 @@ static void HandleEvent(uint8_t **pBuffer)
         return;
     }
 
-    if(ev.seq<=lastAckedEventSeq&&lastAckedEventSeq!=0)
+    if(hasAckedEventSeq&&!NetSequence_IsNewer(ev.seq, lastAckedEventSeq))
+    {
+        pendingAckSeq=lastAckedEventSeq;
+        hasPendingAck=true;
         return;
+    }
 
     switch(ev.type)
     {
@@ -375,6 +379,7 @@ static void HandleEvent(uint8_t **pBuffer)
     }
 
     lastAckedEventSeq=ev.seq;
+    hasAckedEventSeq=true;
     pendingAckSeq=ev.seq;
     hasPendingAck=true;
 }
@@ -451,6 +456,8 @@ bool ClientNetwork_Init(uint32_t address, uint16_t port, Camera_t *camera)
     lastServerTick=0;
     lastAckedEventSeq=0;
     hasPendingAck=false;
+    hasServerTick=false;
+    hasAckedEventSeq=false;
 
     uint8_t *pBuffer=sendBuffer;
 
@@ -611,19 +618,13 @@ void ClientNetwork_Update(double now, float dt)
     if(NetEventQueue_NeedsRetry(&clientEventQueue, now, CLIENT_EVENT_RETRY))
     {
         NetEventQueue_t *q=&clientEventQueue;
-        uint32_t i=q->tail;
+        uint8_t *pBuffer=sendBuffer;
+        size_t len=NetEvent_Serialize(&pBuffer, &q->events[q->tail]);
 
-        while(i!=q->head)
-        {
-            uint8_t *pBuffer=sendBuffer;
-            size_t len=NetEvent_Serialize(&pBuffer, &q->events[i]);
+        Network_SocketSend(clientSocket, sendBuffer, (uint32_t)len,
+            serverAddress, serverPort);
 
-            Network_SocketSend(clientSocket, sendBuffer, (uint32_t)len,
-                serverAddress, serverPort);
-
-            q->sentTime[i]=now;
-            i=(i+1)&(NET_EVENT_QUEUE_SIZE-1);
-        }
+        q->sentTime[q->tail]=now;
     }
 
     SendStatus(now);

@@ -13,6 +13,7 @@
 
 typedef struct
 {
+	vec3 lastSentPosition;
 	vec3 lastSentVelocity;
 	vec3 lastSentAngularVelocity;
 	vec4 lastSentOrientation;

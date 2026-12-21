@@ -28,6 +28,9 @@ bool EntityList_Init(EntityList_t *list)
 {
 	memset(list, 0, sizeof(*list));
 
+	for(uint32_t i=0;i<ID_MAX;i++)
+		list->entityIndexByID[i]=UINT32_MAX;
+
 	list->batchCapacity=64;
 	list->batches=Zone_Malloc(zone, sizeof(EntityBatch_t)*list->batchCapacity);
 
@@ -85,8 +88,16 @@ uint32_t EntityList_Add(EntityList_t *list, RigidBody_t *body, bool noRender, ui
 		return UINT32_MAX;
 	}
 
+	const uint32_t entityID=ID_Generate(list->IDPool);
+
+	if(entityID==UINT32_MAX)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Ran out of entity IDs.\n");
+		return UINT32_MAX;
+	}
+
 	Entity_t entity={
-		.ID=ID_Generate(list->IDPool),
+		.ID=entityID,
 		.body=body,
 		.objectType=objectType,
 		.isAttractor=false,
@@ -141,6 +152,7 @@ uint32_t EntityList_Add(EntityList_t *list, RigidBody_t *body, bool noRender, ui
 		);
 	}
 
+	list->entityIndexByID[entityID]=list->entityCount;
 	list->entities[list->entityCount++]=entity;
 
 	list->dirty=true;
@@ -168,12 +180,33 @@ bool EntityList_Remove(EntityList_t *list, uint32_t ID)
 	return false;
 }
 
+Entity_t *EntityList_FindByID(EntityList_t *list, uint32_t ID)
+{
+	if(ID>=ID_MAX)
+		return NULL;
+
+	const uint32_t index=list->entityIndexByID[ID];
+
+	if(index>=list->entityCount||list->entities[index].ID!=ID)
+		return NULL;
+
+	return &list->entities[index];
+}
+
 void EntityList_Clear(EntityList_t *list)
 {
 	list->entityCount=0;
+	list->sortedCount=0;
+	list->culledCount=0;
+	list->batchCount=0;
+	list->culledBatchCount=0;
 	memset(list->entities, 0, sizeof(Entity_t)*MAX_ENTITY);
 
+	for(uint32_t i=0;i<ID_MAX;i++)
+		list->entityIndexByID[i]=UINT32_MAX;
+
 	ID_Init(list->IDPool);
+	list->dirty=true;
 }
 
 bool EntityList_SetNoRender(EntityList_t *list, uint32_t ID, bool noRender)
@@ -327,9 +360,17 @@ void EntityList_Rebuild(EntityList_t *list)
 
 		if(entity->remove)
 		{
-			ID_Remove(list->IDPool, entity->ID);
+			const uint32_t removedID=entity->ID;
+			ID_Remove(list->IDPool, (int)removedID);
+			list->entityIndexByID[removedID]=UINT32_MAX;
 
-			list->entities[i]=list->entities[--list->entityCount];
+			const uint32_t lastIndex=--list->entityCount;
+
+			if(i!=lastIndex)
+			{
+				list->entities[i]=list->entities[lastIndex];
+				list->entityIndexByID[list->entities[i].ID]=i;
+			}
 			memset(&list->entities[list->entityCount], 0, sizeof(Entity_t));
 		}
 		else

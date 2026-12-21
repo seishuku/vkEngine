@@ -520,119 +520,100 @@ float tilde(vec2 uv) {
 	return min(length(vec2(length(max(one, vec2(0.0)))-0.2+min(max(one.x, one.y), 0.0), min(min(one.x, one.y), 0.0))), length(vec2(length(max(two, vec2(0.0)))-0.2+min(max(two.x, two.y), 0.0), min(min(two.x, two.y), 0.0))));
 }
 
+const vec3 ACCENT=vec3(0.300, 0.300, 0.900);
+const vec3 BORDER=vec3(0.270, 0.300, 0.360);
+const vec3 TRACK=vec3(0.06, 0.06, 0.09);
+
+// Pixel coverage of a signed distance given in pixels
+float coverage(float d)
+{
+	return clamp(0.5-d, 0.0, 1.0);
+}
+
+float shape(vec2 p, vec2 s, float r)
+{
+	return roundedRect(p, s, min(r, min(s.x, s.y)));
+}
+
+// Face with an inner border, straight alpha
+vec4 surface(float d, vec3 fill, vec3 edge, float alpha)
+{
+	float e=1.00>0.0?coverage(-d-1.00):0.0;
+	return vec4(mix(fill, edge, e), coverage(d)*mix(alpha, 1.0, e));
+}
+
 void main()
 {
 	const vec2 aspect=vec2(Size.x/Size.y, 1.0);
-    vec2 uv=UV*aspect;
-
-	// Define one pixel on the screen in "widget" space
+	vec2 uv=UV*aspect;
 	const vec2 onePixel=1.0/Size*aspect;
 
-	// Parameters for widgets
-	const float cornerRadius=onePixel.x*8;
-	const vec2 offset=onePixel*4;
+	// Widget space in pixels, origin at the quad center, +Y up
+	vec2 half_=Size*0.5;
+	vec2 p=UV*half_;
 
 	switch(Type)
 	{
-		case UI_CONTROL_BUTTON:
 		case UI_CONTROL_WINDOW:
 		{
-			// Render face
-			float distFace=roundedRect(uv-offset, aspect-(offset*2), cornerRadius);
-			float face=sdfDistance(distFace);
+			vec2 s=half_-6.0;
+			float d=shape(p, s, 8.00);
+			vec3 fill=Color.xyz;
+			fill=mix(fill, ACCENT, coverage((s.y-3.0)-p.y));
+			vec4 face=surface(d, fill, BORDER, 1.00);
 
-			// Render shadow
-			float distShadow=roundedRect(uv+offset, aspect-(offset*2), cornerRadius);
-			float shadow=sdfDistance(distShadow);
+			// Drop shadow underneath
+			float shadow=(1.0-smoothstep(-4.0, 6.0, shape(p+vec2(0.0, 2.0), s, 8.00+2.0)))*0.45;
+			float alpha=face.a+shadow*(1.0-coverage(d));
+			Output=vec4(face.rgb*face.a/max(alpha, 0.001), alpha);
+			return;
+		}
 
-			// Layer the ring and shadow and join both to make the alpha mask
-			vec3 outer=mix(vec3(0.0)*shadow, Color.xyz*face, face);
-			float outerAlpha=sdfDistance(min(distFace, distShadow));
-
-			// Add them together and output
-			Output=vec4(outer, outerAlpha);
+		case UI_CONTROL_BUTTON:
+		{
+			float d=shape(p, half_-0.5, 6.00);
+			vec3 fill=Color.xyz*(1.0+UV.y*0.05);
+			vec3 edge=mix(Color.xyz, vec3(1.0), 0.16);
+			fill+=ACCENT*0.00*smoothstep(-10.0, 0.0, d)*0.5;
+			Output=surface(d, fill, edge, 1.00);
 			return;
 		}
 
 		case UI_CONTROL_CHECKBOX:
 		case UI_CONTROL_BARGRAPH:
 		{
-			// Get the distance of full filled face
-			float distFace=roundedRect(uv-offset, aspect-(offset*2), cornerRadius);
+			float r=4.00;
+			float d=shape(p, half_-0.5, r);
+			Output=surface(d, TRACK, BORDER, 1.0);
 
-			// Render a ring from that full face
-			float distRing=abs(distFace)-(offset.x*0.75);
-			float ring=sdfDistance(distRing);
-
-			// Render a full face shadow section and clip it by the full face
-			float distShadow=max(-distFace, roundedRect(uv+offset, aspect-(offset*1.5), cornerRadius+(offset.x*0.5)));
-			float shadow=sdfDistance(distShadow);
-
-			// Layer the ring and shadow and join both to make the alpha mask
-			vec3 outer=mix(vec3(0.0)*shadow, vec3(1.0)*ring, ring);
-			float outerAlpha=sdfDistance(min(distRing, distShadow));
-
-			// Calculate a variable center section that fits just inside the primary section
-			// (or in the case of a checkbox, it's either completely filled or not at the cost of extra math)
-			float centerAlpha=0.0;
-
-			float direction=Flag==1?(uv.y/aspect.y):(uv.x/aspect.x);
+			// Fill amount comes in through Color.w, direction through Flag
+			float direction=Flag==1?UV.y:UV.x;
 
 			if(Color.w>direction*0.5+0.5)
-				centerAlpha=sdfDistance(roundedRect(uv-offset, aspect-(offset*3), cornerRadius-offset.x));;
-
-			// Add them together and output
-			Output=vec4(outer+(Color.xyz*centerAlpha), outerAlpha+centerAlpha);
-			return;
-		}
-
-		case UI_CONTROL_VIRTUALSTICK:
-		{
-			// Get the distance of full filled face
-			float distFace=roundedRect(uv-offset, aspect-(offset*2), cornerRadius);
-
-			// Render a ring from that full face
-			float distRing=abs(distFace)-(offset.x*0.75);
-			float ring=sdfDistance(distRing);
-
-			// Render a full face shadow section and clip it by the full face
-			float distShadow=max(-distFace, roundedRect(uv+offset, aspect-(offset*1.5), cornerRadius+(offset.x*0.5)));
-			float shadow=sdfDistance(distShadow);
-
-			// Layer the ring and shadow and join both to make the alpha mask
-			vec3 outer=mix(vec3(0.0)*shadow, vec3(1.0)*ring, ring);
-			float outerAlpha=sdfDistance(min(distRing, distShadow));
-
-			// Calculate a variable center section that fits just inside the primary section
-			// (or in the case of a checkbox, it's either completely filled or not at the cost of extra math)
-			float centerAlpha=sdfDistance(length(uv-Value)-0.25);
-
-			if(Color.w<0.5)
-				centerAlpha*=0.5;
-
-			// Add them together and output
-			Output=vec4(outer+(Color.xyz*centerAlpha), outerAlpha+centerAlpha);
+				Output.rgb=mix(Output.rgb, ACCENT, coverage(shape(p, half_-3.5, max(r-3.0, 0.0))));
 			return;
 		}
 
 		case UI_CONTROL_EDITTEXT:
 		{
-			// Get the distance of full filled face
-			float distFace=roundedRect(uv-offset, aspect-(offset*2), cornerRadius);
+			Output=surface(shape(p, half_-0.5, 4.00), TRACK, BORDER, 1.0);
+			return;
+		}
 
-			// Render a ring from that full face
-			float distRing=abs(distFace)-(offset.x*0.75);
-			float ring=sdfDistance(distRing);
+		case UI_CONTROL_VIRTUALSTICK:
+		{
+			// Base plate, then the knob offset by the stick value
+			Output=surface(shape(p, half_-0.5, 6.00), TRACK, BORDER, 0.80);
+			float knob=shape(p-Value*half_.y, vec2(half_.y*0.25), 4.00*2.0);
+			vec3 color=Color.w<0.5?mix(TRACK, ACCENT, 0.6):ACCENT;
+			Output=mix(Output, vec4(color, 1.0), coverage(knob));
+			return;
+		}
 
-			// Render a full face shadow section and clip it by the full face
-			float distShadow=max(-distFace, roundedRect(uv+offset, aspect-(offset*1.5), cornerRadius+(offset.x*0.5)));
-			float shadow=sdfDistance(distShadow);
-
-			// Layer the ring and shadow and join both to make the alpha mask
-			vec3 outer=mix(vec3(0.0)*shadow, vec3(1.0)*ring, ring);
-			float outerAlpha=sdfDistance(min(distRing, distShadow));
-
-			Output=vec4(outer, outerAlpha);
+		case UI_CONTROL_CURSOR:
+		{
+			float d=triangle(rotate(-16.0)*(uv+vec2(0.99, -0.99)), vec2(0.6, -1.9))*half_.y;
+			Output=vec4(mix(vec3(0.92), ACCENT, coverage(-d-1.5)), coverage(d));
 			return;
 		}
 
@@ -649,12 +630,6 @@ void main()
 			vec2 frameScale=frameSize/textureSize;
 
 			Output=texture(Texture, (((vec2(UV.x, -UV.y)*frameFlip*0.5)+0.5)+frameIndex)*frameScale);
-			return;
-		}
-
-		case UI_CONTROL_CURSOR:
-		{
-			Output=vec4(Color.xyz, sdfDistance(triangle(rotate(-16.0)*(uv+vec2(0.99, -0.99)), vec2(0.6, -1.9))));
 			return;
 		}
 

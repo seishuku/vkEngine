@@ -69,7 +69,6 @@ frustum cameraFrustum;
 
 static float physicsTime=0.0f;
 
-#define PHYSICS_TIMESTEP (1.0f/240.0f)
 #define PHYSICS_MAX_STEPS 8
 
 // Main particle system struct
@@ -421,6 +420,14 @@ static void CharacterSetupIK(Animator_t *animator)
 // Build up random data for skybox and asteroid field
 void GenerateWorld(void)
 {
+	const bool connected=ClientNetwork_IsConnected();
+
+	if(connected&&camera.mode==CAMERA_MODE_CHARACTER)
+	{
+		camera.body.position=character.body.position;
+		camera.body.orientation=character.body.orientation;
+	}
+
 	// Build a skybox param struct with random values
 	Skybox_UBO_t Skybox_UBO={ 0 };
 
@@ -462,7 +469,7 @@ void GenerateWorld(void)
 		memcpy(perFrame[i].skyboxUBO[1], &Skybox_UBO, sizeof(Skybox_UBO_t));
 	}
 
-	if(!ClientNetwork_IsConnected())
+	if(!connected)
 	{
 		for(uint32_t i=0;i<NUM_ENEMY;i++)
 		{
@@ -490,44 +497,43 @@ void GenerateWorld(void)
 	GenNebulaVolume();
 
 	EntityList_Clear(&entityList);
+	playerID=UINT32_MAX;
 	Animation_Clear(&animationSystem);
 
 	character.active=false;
 	characterEntityID=UINT32_MAX;
 	characterAnimID=UINT32_MAX;
 
-	const BModel_t *model=&AssetManager_GetAsset(assets, MODEL_TEST)->model;
-	const float height=(model->bBoxMax.y-model->bBoxMin.y)*WORLD_SCALE;
-
-	const vec3 spawn=Vec3_Addv(bodies[BODY_MAIN_FLOOR_PLATFORM].position, Vec3(0.0f, bodies[BODY_MAIN_FLOOR_PLATFORM].size.y+height*0.5f+2.0f, bodies[BODY_MAIN_FLOOR_PLATFORM].size.z*0.75f));
-
-	Character_Init(&character, spawn, Vec3(0.0f, 1.0f, 0.0f), Vec3(0.0f, 0.0f, -1.0f), height);
-	character.headroomFunc=CharacterHeadroom;
-
-	characterEntityID=EntityList_Add(&entityList, &character.body, false, MODEL_TEST, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_PLAYER, CharacterTransform);
-	characterAnimID=EntityList_AddAnimator(&entityList, characterEntityID);
-
-	Animator_t *animator=Animation_Get(&animationSystem, characterAnimID);
-
-	if(animator)
-		CharacterSetupIK(animator);
-
-	if(playerID!=UINT32_MAX)
+	if(connected)
 	{
-		EntityList_Remove(&entityList, playerID);
-		playerID=UINT32_MAX;
+		CameraSetFlight(&camera);
+	}
+	else
+	{
+		const BModel_t *model=&AssetManager_GetAsset(assets, MODEL_TEST)->model;
+		const float height=(model->bBoxMax.y-model->bBoxMin.y)*WORLD_SCALE;
+
+		const vec3 spawn=Vec3_Addv(bodies[BODY_MAIN_FLOOR_PLATFORM].position, Vec3(0.0f, bodies[BODY_MAIN_FLOOR_PLATFORM].size.y+height*0.5f+2.0f, bodies[BODY_MAIN_FLOOR_PLATFORM].size.z*0.75f));
+
+		Character_Init(&character, spawn, Vec3(0.0f, 1.0f, 0.0f), Vec3(0.0f, 0.0f, -1.0f), height);
+		character.headroomFunc=CharacterHeadroom;
+
+		characterEntityID=EntityList_Add(&entityList, &character.body, false, MODEL_TEST, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_PLAYER, CharacterTransform);
+		characterAnimID=EntityList_AddAnimator(&entityList, characterEntityID);
+
+		Animator_t *animator=Animation_Get(&animationSystem, characterAnimID);
+
+		if(animator)
+			CharacterSetupIK(animator);
+
+		character.active=true;
+
+		CameraFollowBody(&camera, &character.body, Character_GetEyeOffset(&character), 0.0f);
+		camera.orbitDistance=30.0f;
 	}
 
-	character.active=true;
-
-	CameraFollowBody(&camera, &character.body, Character_GetEyeOffset(&character), 0.0f);
-	camera.orbitDistance=30.0f;
-
-	//CameraSetFlight(&camera);
-	//playerID=EntityList_Add(&entityList, &camera.body, !camera.thirdPerson, MODEL_FIGHTER, TEXTURE_FIGHTER1+(2*fighterTexture[NUM_ENEMY]+0), TEXTURE_FIGHTER1+(2*fighterTexture[NUM_ENEMY]+1), ENTITYOBJECTTYPE_PLAYER, FighterTransform);
-
 	// Set up entities to be processed
-	if(!ClientNetwork_IsConnected())
+	if(!connected)
 	{
 		for(uint32_t i=0;i<numAsteroids;i++)
 			asteroidModels[i].entityID=EntityList_Add(&entityList, &asteroids[i], false, asteroidModels[i].modelID, asteroidModels[i].tex0ID, asteroidModels[i].tex1ID, ENTITYOBJECTTYPE_FIELD, AsteroidTransform);
@@ -1073,13 +1079,18 @@ void Thread_Physics(void *arg)
 		{
 			ParticleSystem_Step(&particleSystem, dt);
 			UpdatePhysicsEmitters(dt, true);
+
+			EntityList_RecalculateBounds(&entityList);
+			EntityList_Rebuild(&entityList);
 		}
 
-		// Always run physics on the camera/character body.
+		// Keep the flight camera and active character body moving when local simulation is paused or networked.
 		if(pausePhysics||ClientNetwork_IsConnected())
 		{
 			PhysicsIntegrate(&camera.body, dt);
-			PhysicsIntegrate(&character.body, dt);
+
+			if(character.active)
+				PhysicsIntegrate(&character.body, dt);
 		}
 
 		Character_Update(&character, &camera, dt);

@@ -22,8 +22,14 @@
 #define NET_SNAPSHOT_BATCH	64 // Max entries per SNAPSHOT packet
 #define NET_INVALID_ID		UINT32_MAX
 
+#define NET_POSITION_EPSILON 0.1f
 #define NET_VELOCITY_EPSILON 0.001f
 #define NET_ORIENTATION_EPSILON 0.9999f
+
+static inline bool NetSequence_IsNewer(uint32_t sequence, uint32_t reference)
+{
+	return sequence!=reference&&(uint32_t)(sequence-reference)<(UINT32_MAX/2U+1U);
+}
 
 typedef enum
 {
@@ -258,6 +264,7 @@ static inline void NetPlayerState_Deserialize(uint8_t **buf, NetPlayerState_t *p
 static inline void NetEventQueue_Init(NetEventQueue_t *q)
 {
 	memset(q, 0, sizeof(*q));
+	q->nextSeq=1;
 }
 
 static inline bool NetEventQueue_Push(NetEventQueue_t *q, const NetEvent_t *ev)
@@ -279,7 +286,8 @@ static inline void NetEventQueue_Ack(NetEventQueue_t *q, uint32_t ackSeq)
 {
 	while(q->tail!=q->head)
 	{
-		if(q->events[q->tail].seq<=ackSeq)
+		const uint32_t eventSeq=q->events[q->tail].seq;
+		if(eventSeq==ackSeq||NetSequence_IsNewer(ackSeq, eventSeq))
 			q->tail=(q->tail+1)&(NET_EVENT_QUEUE_SIZE-1);
 		else
 			break;

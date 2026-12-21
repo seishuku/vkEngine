@@ -6,6 +6,7 @@
 // Define constants
 #define WORLD_SCALE 10.0f
 #define EXPLOSION_POWER (1500.0f*WORLD_SCALE)
+#define PHYSICS_TIMESTEP (1.0f/240.0f)
 
 typedef enum
 {

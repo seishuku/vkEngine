@@ -1,10 +1,6 @@
 /*
 	Copyright 2020 Matt Williams/NitroGL
 	Image texture loading for Vulkan, based on my OpenGL code.
-
-	TODO:
-		manual mipmaps?
-		more comments?
 */
 
 #include <malloc.h>
@@ -478,55 +474,6 @@ static bool _HalfImage(VkuImage_t *src, VkuImage_t *dst)
 
 	return true;
 }
-
-// _BuildMipmaps, internal function used by Image_Upload.
-// Builds a Vulkan mipmap chain by using a CPU scaler to resize the images.
-// 
-// TODO: This doesn't obviously work, the data must persist until the command buffer is complete and submitted
-// 
-//static void _BuildMipmaps(VkDevice device, VkCommandBuffer CommandBuffer, VkuBuffer_t *StagingBuffer, VkuImage_t *image, uint32_t mipLevels, uint32_t layerCount, uint32_t baseLayer)
-//{
-//	VkuImage_t Stage, Temp;
-//
-//	// Create a temporary image
-//	Temp.width=image->width;
-//	Temp.height=image->height;
-//	Temp.depth=image->depth;
-//
-//	// Create and map memory for the already existing staging buffer (this contains the original image)
-//	Stage.width=image->width;
-//	Stage.height=image->height;
-//	Stage.depth=image->depth;
-//	vkMapMemory(device, StagingBuffer->deviceMemory, 0, VK_WHOLE_SIZE, 0, &Stage.data);
-//
-//	for(uint32_t i=1;i<mipLevels;i++)
-//	{
-//		// Half the image from the staging buffer image into the temporary image
-//		_HalfImage(&Stage, &Temp);
-//
-//		// Copy the halved image from the temporary image into the staging buffer
-//		memcpy(Stage.data, Temp.data, Temp.width*Temp.height*(Temp.depth>>3));
-//
-//		// Copy from staging buffer to the texture buffer
-//		vkCmdCopyBufferToImage(CommandBuffer, StagingBuffer->buffer, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, (VkBufferImageCopy[1])
-//		{
-//			{ 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, i, baseLayer, layerCount }, { 0, 0, 0 }, { Temp.width, Temp.height, 1 } }
-//		});
-//
-//		// The staging buffer now contains the halved image, so update the width/height for the next round
-//		Stage.width=Temp.width;
-//		Stage.height=Temp.height;
-//
-//		// Free the temp data allocated by _HalfImage
-//		Zone_Free(zone, Temp.data);
-//	}
-//
-//	// Unmap the staging buffer
-//	vkUnmapMemory(device, StagingBuffer->deviceMemory);
-//
-//	// Final image layout transition to shader read-only
-//	vkuTransitionLayout(CommandBuffer, image->image, 1, mipLevels-1, 1, baseLayer, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-//}
 
 // _GetPixelBilinear, internal function used by functions that need to sample pixels out of image data.
 // Essentially does what the GPU does when sampling textures, xy coords are unnormalized (0 to image size).

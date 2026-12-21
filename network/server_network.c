@@ -121,6 +121,9 @@ static bool EntityNeedsUpdate(ServerClient_t *client, const Entity_t *entity)
     if(!delta->everSent)
         return true;
 
+    if(Vec3_LengthSq(Vec3_Subv(entity->body->position, delta->lastSentPosition))>NET_POSITION_EPSILON*NET_POSITION_EPSILON)
+        return true;
+
 	if(Vec3_LengthSq(Vec3_Subv(entity->body->velocity, delta->lastSentVelocity))>NET_VELOCITY_EPSILON*NET_VELOCITY_EPSILON)
         return true;
 
@@ -139,6 +142,7 @@ static void MarkEntitySent(ServerClient_t *client, const Entity_t *entity)
         return;
 
     EntityDeltaState_t *delta=&client->deltaState[entity->ID];
+    delta->lastSentPosition=entity->body->position;
     delta->lastSentVelocity=entity->body->velocity;
     delta->lastSentAngularVelocity=entity->body->angularVelocity;
     delta->lastSentOrientation=entity->body->orientation;
