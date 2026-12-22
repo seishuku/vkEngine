@@ -15,8 +15,8 @@ typedef struct
 {
 	vec3 lastSentPosition;
 	vec3 lastSentVelocity;
-	vec3 lastSentAngularVelocity;
 	vec4 lastSentOrientation;
+	vec3 lastSentAngularVelocity;
 	bool everSent;
 } EntityDeltaState_t;
 
@@ -28,7 +28,8 @@ typedef struct
 	uint16_t port;
 	double lastSeen;
 	double lastStatus;
-	uint32_t lastAckedSeq;
+	uint32_t lastReceivedClientEventSeq;
+	bool hasReceivedClientEventSeq;
 	uint32_t playerEntityID;
 	NetEventQueue_t eventQueue;
 
@@ -37,6 +38,7 @@ typedef struct
 	vec3 position;
 	vec3 velocity;
 	vec4 orientation;
+	vec3 angularVelocity;
 } ServerClient_t;
 
 bool ServerNetwork_Init(uint16_t port, EntityList_t *list, uint32_t seed);

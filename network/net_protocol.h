@@ -1,13 +1,13 @@
 #ifndef __NET_PROTOCOL_H__
 #define __NET_PROTOCOL_H__
 
+#include "../entitylist.h"
+#include "../math/math.h"
+#include "../utils/id.h"
+#include "../utils/serial.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include "../math/math.h"
-#include "../utils/entitylist.h"
-#include "../utils/id.h"
-#include "../utils/serial.h"
 
 #define NETMAGIC_CONNECT	('C'|'o'<<8|'n'<<16|'n'<<24) // "Conn"
 #define NETMAGIC_DISCONNECT	('D'|'i'<<8|'s'<<16|'C'<<24) // "DisC"
@@ -47,6 +47,7 @@ typedef struct
 	vec3 position;
 	vec3 velocity;
 	vec4 orientation;
+	vec3 angularVelocity;
 	float radius;
 } NetEventSpawn_t;
 
@@ -90,6 +91,7 @@ typedef struct
 	vec3 position;
 	vec3 velocity;
 	vec4 orientation;
+	vec3 angularVelocity;
 } NetEntityUpdate_t;
 
 typedef struct
@@ -100,6 +102,7 @@ typedef struct
 	vec3 position;
 	vec3 velocity;
 	vec4 orientation;
+	vec3 angularVelocity;
 	float radius;
 } NetSnapshotEntry_t;
 
@@ -110,6 +113,7 @@ typedef struct
 	vec3 position;
 	vec3 velocity;
 	vec4 orientation;
+	vec3 angularVelocity;
 } NetPlayerState_t;
 
 #define NET_EVENT_QUEUE_SIZE 256
@@ -140,6 +144,7 @@ static inline size_t NetEvent_Serialize(uint8_t **buf, const NetEvent_t *ev)
 			Serialize_vec3(buf, ev->spawn.position);
 			Serialize_vec3(buf, ev->spawn.velocity);
 			Serialize_vec4(buf, ev->spawn.orientation);
+			Serialize_vec3(buf, ev->spawn.angularVelocity);
 			Serialize_float(buf, ev->spawn.radius);
 			break;
 
@@ -178,6 +183,7 @@ static inline bool NetEvent_Deserialize(uint8_t **buf, NetEvent_t *ev)
 			ev->spawn.position=Deserialize_vec3(buf);
 			ev->spawn.velocity=Deserialize_vec3(buf);
 			ev->spawn.orientation=Deserialize_vec4(buf);
+			ev->spawn.angularVelocity=Deserialize_vec3(buf);
 			ev->spawn.radius=Deserialize_float(buf);
 			break;
 
@@ -211,6 +217,7 @@ static inline void NetEntityUpdate_Serialize(uint8_t **buf, const NetEntityUpdat
 	Serialize_vec3(buf, u->position);
 	Serialize_vec3(buf, u->velocity);
 	Serialize_vec4(buf, u->orientation);
+	Serialize_vec3(buf, u->angularVelocity);
 }
 
 static inline void NetEntityUpdate_Deserialize(uint8_t **buf, NetEntityUpdate_t *u)
@@ -219,6 +226,7 @@ static inline void NetEntityUpdate_Deserialize(uint8_t **buf, NetEntityUpdate_t 
 	u->position=Deserialize_vec3(buf);
 	u->velocity=Deserialize_vec3(buf);
 	u->orientation=Deserialize_vec4(buf);
+	u->angularVelocity=Deserialize_vec3(buf);
 }
 
 static inline void NetSnapshotEntry_Serialize(uint8_t **buf, const NetSnapshotEntry_t *e)
@@ -229,6 +237,7 @@ static inline void NetSnapshotEntry_Serialize(uint8_t **buf, const NetSnapshotEn
 	Serialize_vec3(buf, e->position);
 	Serialize_vec3(buf, e->velocity);
 	Serialize_vec4(buf, e->orientation);
+	Serialize_vec3(buf, e->angularVelocity);
 	Serialize_float(buf, e->radius);
 }
 
@@ -240,6 +249,7 @@ static inline void NetSnapshotEntry_Deserialize(uint8_t **buf, NetSnapshotEntry_
 	e->position=Deserialize_vec3(buf);
 	e->velocity=Deserialize_vec3(buf);
 	e->orientation=Deserialize_vec4(buf);
+	e->angularVelocity=Deserialize_vec3(buf);
 	e->radius=Deserialize_float(buf);
 }
 
@@ -250,6 +260,7 @@ static inline void NetPlayerState_Serialize(uint8_t **buf, const NetPlayerState_
 	Serialize_vec3(buf, p->position);
 	Serialize_vec3(buf, p->velocity);
 	Serialize_vec4(buf, p->orientation);
+	Serialize_vec3(buf, p->angularVelocity);
 }
 
 static inline void NetPlayerState_Deserialize(uint8_t **buf, NetPlayerState_t *p)
@@ -259,6 +270,7 @@ static inline void NetPlayerState_Deserialize(uint8_t **buf, NetPlayerState_t *p
 	p->position=Deserialize_vec3(buf);
 	p->velocity=Deserialize_vec3(buf);
 	p->orientation=Deserialize_vec4(buf);
+	p->angularVelocity=Deserialize_vec3(buf);
 }
 
 static inline void NetEventQueue_Init(NetEventQueue_t *q)

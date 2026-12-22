@@ -1596,7 +1596,7 @@ bool Init(void)
 			.invInertia=1.0f/inertia,
 
 			.restitution=1.0f,
-			.friction=0.0f,
+			.friction=0.5f,
 
 			.type=RIGIDBODY_SPHERE,
 			.radius=radius,

@@ -114,7 +114,7 @@ static Entity_t *FindEntityByNetID(uint32_t netID)
     return FindEntityByLocalID(NetMap_GetLocalID(netID));
 }
 
-static void SpawnEntity(uint32_t netID, EntityObjectType_e objectType, uint32_t extra, vec3 position, vec3 velocity, vec4 orientation, float radius)
+static void SpawnEntity(uint32_t netID, EntityObjectType_e objectType, uint32_t extra, vec3 position, vec3 velocity, vec4 orientation, vec3 angularVelocity, float radius)
 {
     if(netID>=ID_MAX)
     {
@@ -136,6 +136,7 @@ static void SpawnEntity(uint32_t netID, EntityObjectType_e objectType, uint32_t 
             // Also fix up asteroidModels entityID to use local ID and orientation
             asteroidModels[numAsteroids-1].entityID=localID;
 			asteroids[numAsteroids-1].orientation=orientation;
+			asteroids[numAsteroids-1].angularVelocity=angularVelocity;
             NetMap_Set(netID, localID);
             break;
         }
@@ -155,6 +156,7 @@ static void SpawnEntity(uint32_t netID, EntityObjectType_e objectType, uint32_t 
             CameraInit(&remotePlayers[clientID], position, Vec3(0.0f, 1.0f, 0.0f), Vec3(0.0f, 0.0f, -1.0f));
 
             remotePlayers[clientID].body.orientation=orientation;
+			remotePlayers[clientID].body.angularVelocity=angularVelocity;
             remotePlayerActive[clientID]=true;
 
             uint32_t localID=EntityList_Add(&entityList, &remotePlayers[clientID].body, false, MODEL_FIGHTER, TEXTURE_FIGHTER1, TEXTURE_FIGHTER1_NORMAL, ENTITYOBJECTTYPE_PLAYER, FighterTransform);
@@ -172,9 +174,11 @@ static void SpawnEntity(uint32_t netID, EntityObjectType_e objectType, uint32_t 
                     continue;
 
                 // Set up the physics body
+                emitters[i].body.type=RIGIDBODY_SPHERE;
                 emitters[i].body.position=position;
                 emitters[i].body.velocity=velocity;
-                emitters[i].body.type=RIGIDBODY_SPHERE;
+				emitters[i].body.orientation=orientation;
+				emitters[i].body.angularVelocity=angularVelocity;
                 emitters[i].body.radius=radius;
 
                 // Add physics entity - purely local ID, no server ID fixup
@@ -232,6 +236,7 @@ static void HandleUpdate(uint8_t **pBuffer, float dt)
         entity->body->position=u.position;
         entity->body->velocity=u.velocity;
         entity->body->orientation=u.orientation;
+		entity->body->angularVelocity=u.angularVelocity;
     }
 }
 
@@ -244,7 +249,7 @@ static void HandleSnapshot(uint8_t **pBuffer)
         NetSnapshotEntry_t e;
         NetSnapshotEntry_Deserialize(pBuffer, &e);
 
-        SpawnEntity(e.id, e.objectType, e.variant, e.position, e.velocity, e.orientation, e.radius);
+        SpawnEntity(e.id, e.objectType, e.variant, e.position, e.velocity, e.orientation, e.angularVelocity, e.radius);
     }
 }
 
@@ -269,7 +274,7 @@ static void HandleEvent(uint8_t **pBuffer)
     {
         case NETEVENT_SPAWN:
         {
-            SpawnEntity(ev.spawn.id, ev.spawn.objectType, ev.spawn.variant, ev.spawn.position, ev.spawn.velocity, ev.spawn.orientation, ev.spawn.radius);
+            SpawnEntity(ev.spawn.id, ev.spawn.objectType, ev.spawn.variant, ev.spawn.position, ev.spawn.velocity, ev.spawn.orientation, ev.spawn.angularVelocity, ev.spawn.radius);
             break;
         }
 
@@ -426,6 +431,7 @@ static void SendStatus(double now)
     Serialize_vec3(&pBuffer, localCamera->body.position);
     Serialize_vec3(&pBuffer, localCamera->body.velocity);
     Serialize_vec4(&pBuffer, localCamera->body.orientation);
+	Serialize_vec3(&pBuffer, localCamera->body.angularVelocity);
 
     Network_SocketSend(clientSocket, sendBuffer, (uint32_t)(pBuffer-sendBuffer), serverAddress, serverPort);
 
