@@ -1,7 +1,7 @@
 #ifndef __NET_PROTOCOL_H__
 #define __NET_PROTOCOL_H__
 
-#include "../entitylist.h"
+#include "../utils/entitylist.h"
 #include "../math/math.h"
 #include "../utils/id.h"
 #include "../utils/serial.h"
