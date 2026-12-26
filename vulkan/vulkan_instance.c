@@ -89,6 +89,14 @@ VkBool32 vkuCreateInstance(VkInstance *instance, const char *extensions[], const
 			continue;
 		}
 #endif
+#elif MACOS
+		if(strcmp(extensionProperties[i].extensionName, VK_EXT_METAL_SURFACE_EXTENSION_NAME)==0)
+		{
+			DBGPRINTF(DEBUG_INFO, VK_EXT_METAL_SURFACE_EXTENSION_NAME" extension is supported!\n");
+			enabledExtensions[numEnabledExtensions++]=VK_EXT_METAL_SURFACE_EXTENSION_NAME;
+			surfaceOSExtension=VK_TRUE;
+			continue;
+		}
 #elif ANDROID
 		if(strcmp(extensionProperties[i].extensionName, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)==0)
 		{

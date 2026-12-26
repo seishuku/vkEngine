@@ -3,8 +3,6 @@
 	Image texture loading for Vulkan, based on my OpenGL code.
 */
 
-#include <malloc.h>
-#include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>

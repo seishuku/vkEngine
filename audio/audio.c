@@ -801,6 +801,8 @@ int Audio_Init(void)
 	if(!AudioWASAPI_Init())
 #elif LINUX
 	if(!AudioPipeWire_Init())
+#elif MACOS
+	if(!AudioCoreAudio_Init())
 #endif
 	{
 		DBGPRINTF(DEBUG_ERROR, "Audio backend init failed.\n");
@@ -821,6 +823,8 @@ void Audio_Destroy(void)
 	AudioWASAPI_Destroy();
 #elif LINUX
 	AudioPipeWire_Destroy();
+#elif MACOS
+	AudioCoreAudio_Destroy();
 #endif
 
 	if(acousticMutexInitialized)

@@ -140,6 +140,8 @@ float GenerateWaveSample(WaveParams_t *params);
 // Backend functions
 bool AudioAndroid_Init(void);
 void AudioAndroid_Destroy(void);
+bool AudioCoreAudio_Init(void);
+void AudioCoreAudio_Destroy(void);
 bool AudioPipeWire_Init(void);
 void AudioPipeWire_Destroy(void);
 bool AudioWASAPI_Init(void);

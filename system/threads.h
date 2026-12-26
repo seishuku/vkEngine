@@ -3,6 +3,8 @@
 
 #ifdef __MINGW32__
 #include "threads_win32.h"
+#elif defined(__APPLE__)
+#include "threads_pthread.h"
 #else
 #include <threads.h>
 #endif

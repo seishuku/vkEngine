@@ -15,6 +15,8 @@
 #elif ANDROID
 #define VK_USE_PLATFORM_ANDROID_KHR
 #include <android/native_activity.h>
+#elif MACOS
+#define VK_USE_PLATFORM_METAL_EXT
 #endif
 
 #include <vulkan/vulkan.h>
@@ -39,11 +41,6 @@ extern PFN_vkCmdPushDescriptorSetKHR _vkCmdPushDescriptorSetKHR;
 
 #define VKU_MAX_FRAME_COUNT 8
 
-#define VKU_MAX_FRAMEBUFFER_ATTACHMENTS 8
-
-#define VKU_MAX_RENDERPASS_ATTACHMENTS 8
-#define VKU_MAX_RENDERPASS_SUBPASS_DEPENDENCIES 8
-
 #define VKU_MIN_DEVICE_ALLOCATION_SIZE (256*1024)
 
 typedef struct
@@ -60,6 +57,8 @@ typedef struct
 #endif
 #elif ANDROID
 	ANativeWindow *window;
+#elif MACOS
+	void *metalLayer; // CAMetalLayer
 #endif
 
 	VkSurfaceKHR surface;

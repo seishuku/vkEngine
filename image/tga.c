@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <malloc.h>
 #include <string.h>
 #include "../system/system.h"
 #include "../vulkan/vulkan.h"

@@ -1,0 +1,56 @@
+name: macOS
+
+on:
+  workflow_dispatch:
+
+env:
+  VULKAN_VERSION: "1.4.370.0"
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Vulkan SDK
+        run: |
+          curl -fsSL -o sdk.zip "https://sdk.lunarg.com/sdk/download/$VULKAN_VERSION/mac/vulkansdk-macos-$VULKAN_VERSION.zip"
+          unzip -q sdk.zip
+          APP=$(ls -d vulkansdk-macOS-*.app)
+          "./$APP/Contents/MacOS/${APP%.app}" --root "$HOME/VulkanSDK" --accept-licenses --default-answer --confirm-command install copy_only=1
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+
+      - name: Build
+        run: |
+          source "$HOME/VulkanSDK/setup-env.sh"
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=26.0 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build
+
+      - name: Bundle
+        run: |
+          source "$HOME/VulkanSDK/setup-env.sh"
+          C=vkEngine.app/Contents
+          mkdir -p $C/MacOS $C/Frameworks $C/Resources/vulkan/icd.d
+          cp build/vkEngine $C/MacOS/
+          cp -R assets config.ini $C/Resources/
+          cp -L "$VULKAN_SDK/lib/libvulkan.1.dylib" "$VULKAN_SDK/lib/libvulkan_kosmickrisp.dylib" $C/Frameworks/
+          sed 's#"library_path" *: *"[^"]*"#"library_path": "../../../Frameworks/libvulkan_kosmickrisp.dylib"#' \
+            "$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json" > $C/Resources/vulkan/icd.d/libkosmickrisp_icd.json
+          cat > $C/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>vkEngine</string>
+            <key>CFBundleIdentifier</key><string>org.vkengine.dev</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+          </dict></plist>
+          PLIST
+          codesign --force --deep --sign - vkEngine.app
+          otool -L $C/MacOS/vkEngine $C/Frameworks/*.dylib
+          ditto -c -k --keepParent vkEngine.app vkEngine-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vkEngine-macos
+          path: vkEngine-macos.zip

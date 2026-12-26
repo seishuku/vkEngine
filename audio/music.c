@@ -35,7 +35,7 @@ const char *GetCurrentMusicTrack(void)
 	return musicList[currentMusic].string;
 }
 
-#if defined(LINUX)||defined(ANDROID)
+#if defined(LINUX)||defined(ANDROID)||defined(MACOS)
 #include <dirent.h>
 #include <sys/stat.h>
 

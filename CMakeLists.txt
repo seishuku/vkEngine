@@ -5,6 +5,10 @@ set(CMAKE_C_STANDARD_REQUIRED True)
 
 project("vkEngine" LANGUAGES C VERSION 0.0.7)
 
+if(APPLE)
+	enable_language(OBJC)
+endif()
+
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include("fetchDeps")
 include("buildShaders")
@@ -116,6 +120,9 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
 elseif(CMAKE_SYSTEM_NAME MATCHES "Android")
 	include("buildAndroid")
 	buildAndroid()
+elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+	include("buildMacOS")
+	buildMacOS()
 endif()
 
 buildShaders()

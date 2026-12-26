@@ -101,6 +101,16 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 		return VK_FALSE;
 	}
 #endif
+#elif MACOS
+	if(vkCreateMetalSurfaceEXT(instance, &(VkMetalSurfaceCreateInfoEXT)
+	{
+		.sType=VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT,
+		.pLayer=context->metalLayer,
+	}, VK_NULL_HANDLE, &context->surface)!=VK_SUCCESS)
+	{
+		DBGPRINTF(DEBUG_ERROR, "vkCreateMetalSurfaceEXT failed.\n");
+		return VK_FALSE;
+	}
 #elif ANDROID
 	if(vkCreateAndroidSurfaceKHR(instance, &(VkAndroidSurfaceCreateInfoKHR)
 	{
