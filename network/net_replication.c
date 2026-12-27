@@ -78,13 +78,12 @@ static bool Differs(const float *a, const float *b, float epsilon)
 
 static bool Changed(const NetRepState_t *a, const NetRepState_t *b)
 {
-	float dot=0.0f;
-
 	for(int i=0;i<4;i++)
-		dot+=a->orientation[i]*b->orientation[i];
+		if(fabsf(a->orientation[i]-b->orientation[i])>0.0005f)
+			return true;
 
-	return Differs(a->position, b->position, 0.1f)||Differs(a->velocity, b->velocity, 0.001f)||
-		   Differs(a->angularVelocity, b->angularVelocity, 0.001f)||fabsf(dot)<0.9999f;
+	return Differs(a->position, b->position, 0.01f)||Differs(a->velocity, b->velocity, 0.001f)||
+		   Differs(a->angularVelocity, b->angularVelocity, 0.001f);
 }
 
 NetRepServer_t *NetRepServer_Create(NetHost_t *host)

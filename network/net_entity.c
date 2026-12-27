@@ -1,5 +1,10 @@
 #include <string.h>
+#include <math.h>
 #include "net_entity.h"
+
+#define SMOOTH_RATE		15.0f	// How fast errors are corrected, higher is snappier
+#define SNAP_DISTANCE	10.0f	// Errors bigger than this jump straight there
+#define MAX_PREDICT		1.5f	// Stop predicting if updates stop arriving
 
 _Static_assert(sizeof(vec3)==3*sizeof(float)&&sizeof(vec4)==4*sizeof(float), "vector types must be packed floats");
 
@@ -43,6 +48,12 @@ static bool Spawn(void *user, uint32_t id, const NetRepInfo_t *info, const NetRe
 	NetEntityClient_t *client=(NetEntityClient_t *)user;
 	RigidBody_t *body=&client->bodies[id];
 
+	if(id==client->ownedID)
+	{
+		client->localID[id]=UINT32_MAX;	// The game already has its own ship
+		return true;
+	}
+
 	memset(body, 0, sizeof(*body));
 	body->type=(RigidBodyType_e)info->bodyType;
 	memcpy(&body->size, info->dims, sizeof(info->dims));
@@ -51,6 +62,8 @@ static bool Spawn(void *user, uint32_t id, const NetRepInfo_t *info, const NetRe
 	body->inertia=info->inertia;
 	body->invInertia=info->inertia>0.0f?1.0f/info->inertia:0.0f;
 	Apply(body, state);
+	client->targets[id]=*body;
+	client->age[id]=0.0f;
 
 	client->localID[id]=client->create(info->objectType, info->modelID, body);
 
@@ -61,15 +74,59 @@ static void Update(void *user, uint32_t id, const NetRepState_t *state)
 {
 	NetEntityClient_t *client=(NetEntityClient_t *)user;
 
-	if(id!=client->ownedID)
-		Apply(&client->bodies[id], state);
+	Apply(&client->targets[id], state);
+	client->age[id]=0.0f;
 }
 
 static void Destroy(void *user, uint32_t id)
 {
 	NetEntityClient_t *client=(NetEntityClient_t *)user;
 
-	EntityList_Remove(client->list, client->localID[id]);
+	if(client->localID[id]!=UINT32_MAX)
+		EntityList_Remove(client->list, client->localID[id]);
+}
+
+static void Correct(RigidBody_t *body, const RigidBody_t *target, float amount)
+{
+	const vec3 error=Vec3_Subv(target->position, body->position);
+
+	if(Vec3_Dot(error, error)>SNAP_DISTANCE*SNAP_DISTANCE)
+		amount=1.0f;
+
+	body->position=Vec3_Addv(body->position, Vec3_Muls(error, amount));
+
+	// q and -q are the same rotation, blend the short way around
+	vec4 q=target->orientation;
+
+	if(body->orientation.x*q.x+body->orientation.y*q.y+body->orientation.z*q.z+body->orientation.w*q.w<0.0f)
+		q=Vec4_Muls(q, -1.0f);
+
+	body->orientation=Vec4_Lerp(body->orientation, q, amount);
+	Vec4_Normalize(&body->orientation);
+
+	body->velocity=target->velocity;
+	body->angularVelocity=target->angularVelocity;
+}
+
+void NetEntity_Smooth(NetEntityClient_t *client, const NetRepClient_t *rep, float dt)
+{
+	const float amount=1.0f-expf(-SMOOTH_RATE*dt);
+
+	for(uint32_t id=0;id<NETREP_MAX_ENTITIES;id++)
+	{
+		if(!rep->entities[id].alive||id==client->ownedID)
+			continue;
+
+		// Move both forward, then close the remaining gap, so steady motion doesn't lag
+		if(client->age[id]<MAX_PREDICT)
+		{
+			client->age[id]+=dt;
+			PhysicsIntegrate(&client->bodies[id], dt);
+			PhysicsIntegrate(&client->targets[id], dt);
+		}
+
+		Correct(&client->bodies[id], &client->targets[id], amount);
+	}
 }
 
 NetRepCallbacks_t NetEntity_Callbacks(NetEntityClient_t *client)

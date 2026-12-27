@@ -22,6 +22,7 @@
 #include "model/banim.h"
 #include "model/bmodel.h"
 #include "network/net_entity.h"
+#include "network/net_game.h"
 #include "network/net_host.h"
 #include "network/net_replication.h"
 #include "network/network.h"
@@ -160,6 +161,9 @@ bool isConnected=false;
 NetHost_t *client;
 NetRepClient_t repClient;
 NetEntityClient_t netEntities;
+static uint32_t playerStateSequence=0;
+static uint32_t impulsesApplied=0;
+static double playerStateTimer=0.0;
 
 static void GameMenu_MainGame(void *userData)
 {
@@ -1084,6 +1088,7 @@ void Thread_Physics(void *arg)
 		{
 			ParticleSystem_Step(&particleSystem, dt);
 			UpdatePhysicsEmitters(dt, true);
+			NetEntity_Smooth(&netEntities, &repClient, dt);
 
 			EntityList_RecalculateBounds(&entityList);
 			EntityList_Rebuild(&entityList);
@@ -1172,6 +1177,17 @@ static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 
 static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody_t *body)
 {
+	// Other players: modelID is their client number
+	if(objectType==ENTITYOBJECTTYPE_PLAYER)
+	{
+		const uint32_t texture=TEXTURE_FIGHTER1+2*(modelID%8);
+
+		return EntityList_Add(&entityList, body, false, MODEL_FIGHTER, texture+0, texture+1, ENTITYOBJECTTYPE_PLAYER, FighterTransform);
+	}
+
+	if(objectType==ENTITYOBJECTTYPE_PROJECTILE)
+		return EntityList_Add(&entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
+
 	uint32_t model=MODEL_ASTEROID1+modelID;
 	uint32_t tex0ID=TEXTURE_ASTEROID1+(2*modelID+0);
 	uint32_t tex1ID=TEXTURE_ASTEROID1+(2*modelID+1);
@@ -1184,6 +1200,22 @@ static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody
 	return EntityList_Add(&entityList, body, false, model, tex0ID, tex1ID, (EntityObjectType_e)objectType, transform);
 }
 
+static void Net_Disconnect(void)
+{
+	if(!client)
+		return;
+
+	NetHost_Destroy(client);
+	client=NULL;
+
+	if(isConnected)
+	{
+		NetRepClient_Reset(&repClient);
+		isConnected=false;	// Must be cleared before regenerating
+		GenerateWorld();
+	}
+}
+
 // Render call from system main event loop
 void MainLoop(void)
 {
@@ -1192,6 +1224,8 @@ void MainLoop(void)
 
 	if(client)
 	{
+		bool lost=false;
+
 		NetHost_Receive(client, GetClock());
 		NetMsg_t msg={ 0 };
 
@@ -1199,28 +1233,59 @@ void MainLoop(void)
 		{
 			if(msg.type==NETMSG_CONNECT)
 			{
-				EntityList_Clear(&entityList);
-				Animation_Clear(&animationSystem);
+				// Clears the local world and switches to the flight camera
+				isConnected=true;
+				GenerateWorld();
 				lights.lights.size=0;
 
 				netEntities.list=&entityList;
 				netEntities.create=CreateNetEntity;
 				netEntities.ownedID=UINT32_MAX;
 				NetRepClient_Init(&repClient, NetEntity_Callbacks(&netEntities));
-
-				isConnected=true;
+				playerStateSequence=0;
+				impulsesApplied=0;
 			}
-
-			if(msg.type==NETMSG_DISCONNECT)
+			else if(msg.type==NETMSG_DISCONNECT)
+				lost=true;
+			else if(msg.size==sizeof(NetGameYourID_t)&&msg.data[0]==NETGAME_YOUR_ID)
 			{
-				GenerateWorld();
-				isConnected=false;
+				NetGameYourID_t yourID;
+				memcpy(&yourID, msg.data, sizeof(yourID));
+				netEntities.ownedID=yourID.entityID;
 			}
+			else if(msg.size==sizeof(NetGameImpulse_t)&&msg.data[0]==NETGAME_IMPULSE)
+			{
+				NetGameImpulse_t impulse;
+				memcpy(&impulse, msg.data, sizeof(impulse));
 
-			NetRepClient_Message(&repClient, &msg);
+				camera.body.velocity=Vec3_Addv(camera.body.velocity, Vec3(impulse.velocity[0], impulse.velocity[1], impulse.velocity[2]));
+				camera.body.angularVelocity=Vec3_Addv(camera.body.angularVelocity, Vec3(impulse.angularVelocity[0], impulse.angularVelocity[1], impulse.angularVelocity[2]));
+				impulsesApplied++;
+			}
+			else
+				NetRepClient_Message(&repClient, &msg);
 		}
 
-		NetHost_Flush(client, GetClock());
+		if(lost)
+			Net_Disconnect();
+		else
+		{
+			// Report where we are
+			if(isConnected&&GetClock()>=playerStateTimer)
+			{
+				playerStateTimer=GetClock()+NETGAME_STATE_RATE;
+
+				NetGamePlayerState_t report={ .type=NETGAME_PLAYER_STATE, .sequence=++playerStateSequence, .impulses=impulsesApplied };
+				memcpy(report.state.position, &camera.body.position, sizeof(report.state.position));
+				memcpy(report.state.velocity, &camera.body.velocity, sizeof(report.state.velocity));
+				memcpy(report.state.orientation, &camera.body.orientation, sizeof(report.state.orientation));
+				memcpy(report.state.angularVelocity, &camera.body.angularVelocity, sizeof(report.state.angularVelocity));
+
+				NetHost_Send(client, 0, NET_UNRELIABLE, &report, sizeof(report));
+			}
+
+			NetHost_Flush(client, GetClock());
+		}
 	}
 
 	const float frameDt=fmaxf(fDeltaTime, 0.0001f);
@@ -1378,6 +1443,7 @@ void Console_CmdConnect(Console_t *console, const char *param)
 			}
 		}
 
+		Net_Disconnect();	// Drop any existing connection first
 		client=NetHost_Create();
 
 		if(!client)
@@ -1399,9 +1465,7 @@ void Console_CmdConnect(Console_t *console, const char *param)
 
 void Console_CmdDisconnect(Console_t *console, const char *param)
 {
-	NetRepClient_Reset(&repClient);
-	NetHost_Destroy(client);
-	client=NULL;
+	Net_Disconnect();
 }
 
 void Fire(void *arg)
@@ -1836,6 +1900,8 @@ bool Init(void)
 void Destroy(void)
 {
 	vkDeviceWaitIdle(vkContext.device);
+
+	Net_Disconnect();
 
 	Lights_Destroy(&lights);
 

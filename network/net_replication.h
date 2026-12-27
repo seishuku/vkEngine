@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include "net_host.h"
 
-#define NETREP_MAX_ENTITIES	4096	// Entity IDs must be below this
+#define NETREP_MAX_ENTITIES	10240	// Entity IDs must be below this
 #define NETREP_REFRESH		1.0		// Resend unchanged entities this often (seconds)
 
 typedef struct

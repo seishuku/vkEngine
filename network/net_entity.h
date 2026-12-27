@@ -17,9 +17,14 @@ typedef struct
 	uint32_t ownedID;	// Server ID this client controls (its state isn't overwritten), UINT32_MAX for none
 
 	uint32_t localID[NETREP_MAX_ENTITIES];
-	RigidBody_t bodies[NETREP_MAX_ENTITIES];
+	RigidBody_t bodies[NETREP_MAX_ENTITIES];	// What gets drawn
+	RigidBody_t targets[NETREP_MAX_ENTITIES];	// Latest server state, advanced over time
+	float age[NETREP_MAX_ENTITIES];				// Seconds since that state arrived
 } NetEntityClient_t;
 
 NetRepCallbacks_t NetEntity_Callbacks(NetEntityClient_t *client);
+
+// Client: call every physics step while connected
+void NetEntity_Smooth(NetEntityClient_t *client, const NetRepClient_t *rep, float dt);
 
 #endif
