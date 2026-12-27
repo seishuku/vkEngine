@@ -80,4 +80,6 @@ extern LineGraph_t frameTimes, audioTimes, physicsTimes;
 
 void GenerateWorld(void);
 
+void Net_Fire(vec3 position, vec3 velocity);
+
 #endif

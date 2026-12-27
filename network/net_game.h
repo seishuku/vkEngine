@@ -9,6 +9,7 @@
 #define NETGAME_YOUR_ID			0x01	// Server to client, reliable
 #define NETGAME_PLAYER_STATE	0x02	// Client to server, unreliable
 #define NETGAME_IMPULSE			0x03	// Server to client, reliable
+#define NETGAME_FIRE			0x04	// Client to server, reliable
 #define NETGAME_STATE_RATE		(1.0/60.0)
 
 typedef struct
@@ -28,5 +29,11 @@ typedef struct
 	uint32_t type;
 	float velocity[3], angularVelocity[3];	// Changes to add, not new values
 } NetGameImpulse_t;
+
+typedef struct
+{
+	uint32_t type;
+	float position[3], velocity[3];
+} NetGameFire_t;
 
 #endif

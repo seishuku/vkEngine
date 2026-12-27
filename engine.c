@@ -162,6 +162,7 @@ NetHost_t *client;
 NetRepClient_t repClient;
 NetEntityClient_t netEntities;
 static uint32_t playerStateSequence=0;
+static void UpdateNetShots(void);
 static uint32_t impulsesApplied=0;
 static double playerStateTimer=0.0;
 
@@ -1089,6 +1090,7 @@ void Thread_Physics(void *arg)
 			ParticleSystem_Step(&particleSystem, dt);
 			UpdatePhysicsEmitters(dt, true);
 			NetEntity_Smooth(&netEntities, &repClient, dt);
+			UpdateNetShots();
 
 			EntityList_RecalculateBounds(&entityList);
 			EntityList_Rebuild(&entityList);
@@ -1175,6 +1177,81 @@ static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 	);
 }
 
+void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle);
+
+// Particle trails for projectiles the server owns
+static struct
+{
+	bool used;
+	uint32_t entityID, emitterID;
+	const RigidBody_t *body;
+} netShots[MAX_EMITTERS];
+
+void Net_Fire(vec3 position, vec3 velocity)
+{
+	NetGameFire_t fire={ .type=NETGAME_FIRE };
+	memcpy(fire.position, &position, sizeof(fire.position));
+	memcpy(fire.velocity, &velocity, sizeof(fire.velocity));
+
+	if(client)
+		NetHost_Send(client, 0, NET_RELIABLE, &fire, sizeof(fire));
+}
+
+static void AddNetShot(uint32_t entityID, const RigidBody_t *body)
+{
+	for(uint32_t i=0;i<MAX_EMITTERS;i++)
+	{
+		if(netShots[i].used)
+			continue;
+
+		vec3 color=Vec3(RandFloat(), RandFloat(), RandFloat());
+		Vec3_Normalize(&color);
+
+		const uint32_t emitterID=ParticleSystem_AddEmitter(&particleSystem, body->position, Vec3_Muls(body->velocity, 0.75f), Vec3b(0.0f), Vec3_Muls(color, 100.0f), 5.0f, 500, PARTICLE_EMITTER_CONTINOUS, emitterCallback);
+
+		if(emitterID==UINT32_MAX)
+			return;
+
+		netShots[i].used=true;
+		netShots[i].entityID=entityID;
+		netShots[i].emitterID=emitterID;
+		netShots[i].body=body;
+
+		Audio_PlaySample(&AssetManager_GetAsset(assets, RandRange(SOUND_PEW1, SOUND_PEW3))->sound, false, 1.0f, body->position);
+		return;
+	}
+}
+
+// Move trails with their projectiles, and drop them when the projectile is gone
+static void UpdateNetShots(void)
+{
+	for(uint32_t i=0;i<MAX_EMITTERS;i++)
+	{
+		if(!netShots[i].used)
+			continue;
+
+		const Entity_t *entity=EntityList_FindByID(&entityList, netShots[i].entityID);
+
+		if(!entity||entity->remove||entity->body!=netShots[i].body)
+		{
+			ParticleSystem_DeleteEmitter(&particleSystem, netShots[i].emitterID);
+			netShots[i].used=false;
+			continue;
+		}
+
+		for(uint32_t j=0;j<List_GetCount(&particleSystem.emitters);j++)
+		{
+			ParticleEmitter_t *emitter=(ParticleEmitter_t *)List_GetPointer(&particleSystem.emitters, j);
+
+			if(emitter->ID==netShots[i].emitterID)
+			{
+				emitter->position=netShots[i].body->position;
+				break;
+			}
+		}
+	}
+}
+
 static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody_t *body)
 {
 	// Other players: modelID is their client number
@@ -1186,7 +1263,14 @@ static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody
 	}
 
 	if(objectType==ENTITYOBJECTTYPE_PROJECTILE)
-		return EntityList_Add(&entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
+	{
+		const uint32_t entityID=EntityList_Add(&entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
+
+		if(entityID!=UINT32_MAX)
+			AddNetShot(entityID, body);
+
+		return entityID;
+	}
 
 	uint32_t model=MODEL_ASTEROID1+modelID;
 	uint32_t tex0ID=TEXTURE_ASTEROID1+(2*modelID+0);
@@ -1211,6 +1295,7 @@ static void Net_Disconnect(void)
 	if(isConnected)
 	{
 		NetRepClient_Reset(&repClient);
+		UpdateNetShots();	// Removes their trails
 		isConnected=false;	// Must be cleared before regenerating
 		GenerateWorld();
 	}

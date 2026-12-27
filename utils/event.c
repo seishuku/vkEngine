@@ -224,21 +224,7 @@ bool Event_Trigger(EventID ID, void *arg)
 
 				case KB_SPACE:
 					if(isConnected)
-			        {
-						// TODO: Reimplement this, need client->server messages first
-				        // NetEvent_t ev=
-						// {
-						// 	.type=NETEVENT_SPAWN,
-				        //     .spawn=
-						// 	{
-				        //         .objectType=ENTITYOBJECTTYPE_PROJECTILE,
-				        //         .position=camera.body.position,
-				        //         .velocity=Vec3_Addv(camera.body.velocity, Vec3_Muls(camera.forward, 100.0f)),
-				        //         .radius=15.0f, // life in seconds
-				        //     },
-				        // };
-				        // ClientNetwork_SendEvent(&ev);
-			        }
+						Net_Fire(Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius+2.0f)), Vec3_Muls(camera.forward, 100.0f));
 			        else
 						FireParticleEmitter(Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius)), camera.forward);
 					break;
