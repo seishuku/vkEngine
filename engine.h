@@ -24,6 +24,8 @@
 extern bool isControlPressed;
 extern bool pausePhysics;
 
+extern bool isConnected;
+
 extern Camera_t camera;
 extern Camera_t enemy[NUM_ENEMY];
 

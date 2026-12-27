@@ -59,13 +59,15 @@ Socket_t Network_CreateSocket(void)
 	if(ioctlsocket(sock, FIONBIO, &enabled)==-1)
 	{
 		DBGPRINTF(DEBUG_ERROR, "Network_CreateSocket() FIONBIO enable failed.\n");
+		Network_SocketClose(sock);
 		return -1;
 	}
 #else
 	int flags=fcntl(sock, F_GETFL, 0);
-	if(fcntl(sock, F_SETFL, flags|O_NONBLOCK))
+	if(flags==-1||fcntl(sock, F_SETFL, flags|O_NONBLOCK)==-1)
 	{
 		DBGPRINTF(DEBUG_ERROR, "Network_CreateSocket() O_NONBLOCK enable failed.\n");
+		Network_SocketClose(sock);
 		return -1;
 	}
 #endif
@@ -115,18 +117,20 @@ bool Network_SocketSend(Socket_t sock, uint8_t *packet, uint32_t packet_size, ui
 int32_t Network_SocketReceive(Socket_t sock, uint8_t *buffer, uint32_t buffer_size, uint32_t *address, uint16_t *port)
 {
 	struct sockaddr_in from;
-	int32_t from_size=sizeof(from);
 #ifdef WIN32
+	int from_size=sizeof(from);
 	int32_t bytes_received=recvfrom(sock, (char *)buffer, buffer_size, 0, (struct sockaddr *)&from, &from_size);
 #else
+	socklen_t from_size=sizeof(from);
 	int32_t bytes_received=recvfrom(sock, (char *)buffer, buffer_size, MSG_DONTWAIT, (struct sockaddr *)&from, &from_size);
 #endif
 
+	if(bytes_received<0)
+		return -1;
+
 	*address=ntohl(from.sin_addr.s_addr);
 	*port=ntohs(from.sin_port);
-
-	if(bytes_received>=0)
-		Network_BytesReceived+=(uint64_t)bytes_received;
+	Network_BytesReceived+=(uint64_t)bytes_received;
 
 	return bytes_received;
 }
@@ -147,13 +151,46 @@ bool Network_SocketClose(Socket_t sock)
 float Network_AvgBytesSent=0.0f;
 float Network_AvgBytesReceived=0.0f;
 
-void Network_ResetCounters(void)
+#define RATE_BUCKET		0.1		// Seconds per bucket
+#define RATE_BUCKETS	20		// 2 second window
+
+void Network_UpdateStats(double now)
 {
-    const float alpha=0.05f;
+	static uint64_t sent[RATE_BUCKETS], received[RATE_BUCKETS];
+	static uint32_t index=0, filled=0;
+	static double next=0.0;
 
-    Network_AvgBytesSent=alpha*Network_BytesSent+(1.0f-alpha)*Network_AvgBytesSent;
-    Network_AvgBytesReceived=alpha*Network_BytesReceived+(1.0f-alpha)*Network_AvgBytesReceived;
+	if(next==0.0)
+		next=now+RATE_BUCKET;
 
-    Network_BytesSent=0;
-    Network_BytesReceived=0;
+	if(now<next)
+		return;
+
+	while(now>=next)
+	{
+		sent[index]=Network_BytesSent;
+		received[index]=Network_BytesReceived;
+		Network_BytesSent=0;
+		Network_BytesReceived=0;
+
+		index=(index+1)%RATE_BUCKETS;
+
+		if(filled<RATE_BUCKETS)
+			filled++;
+
+		next+=RATE_BUCKET;
+	}
+
+	uint64_t totalSent=0, totalReceived=0;
+
+	for(uint32_t i=0;i<filled;i++)
+	{
+		totalSent+=sent[i];
+		totalReceived+=received[i];
+	}
+
+	const float seconds=(float)(filled*RATE_BUCKET);
+
+	Network_AvgBytesSent=totalSent/seconds;
+	Network_AvgBytesReceived=totalReceived/seconds;
 }

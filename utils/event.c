@@ -10,7 +10,6 @@
 #include "../game/asteroids.h"
 #include "../game/enemy.h"
 #include "../math/math.h"
-#include "../network/client_network.h"
 #include "../physics/particle.h"
 #include "../physics/physics.h"
 #include "../system/system.h"
@@ -224,20 +223,21 @@ bool Event_Trigger(EventID ID, void *arg)
 					break;
 
 				case KB_SPACE:
-					if(ClientNetwork_IsConnected())
+					if(isConnected)
 			        {
-				        NetEvent_t ev=
-						{
-							.type=NETEVENT_SPAWN,
-				            .spawn=
-							{
-				                .objectType=ENTITYOBJECTTYPE_PROJECTILE,
-				                .position=camera.body.position,
-				                .velocity=Vec3_Addv(camera.body.velocity, Vec3_Muls(camera.forward, 100.0f)),
-				                .radius=15.0f, // life in seconds
-				            },
-				        };
-				        ClientNetwork_SendEvent(&ev);
+						// TODO: Reimplement this, need client->server messages first
+				        // NetEvent_t ev=
+						// {
+						// 	.type=NETEVENT_SPAWN,
+				        //     .spawn=
+						// 	{
+				        //         .objectType=ENTITYOBJECTTYPE_PROJECTILE,
+				        //         .position=camera.body.position,
+				        //         .velocity=Vec3_Addv(camera.body.velocity, Vec3_Muls(camera.forward, 100.0f)),
+				        //         .radius=15.0f, // life in seconds
+				        //     },
+				        // };
+				        // ClientNetwork_SendEvent(&ev);
 			        }
 			        else
 						FireParticleEmitter(Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius)), camera.forward);

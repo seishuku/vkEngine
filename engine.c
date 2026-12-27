@@ -21,7 +21,9 @@
 #include "math/math.h"
 #include "model/banim.h"
 #include "model/bmodel.h"
-#include "network/client_network.h"
+#include "network/net_entity.h"
+#include "network/net_host.h"
+#include "network/net_replication.h"
 #include "network/network.h"
 #include "perframe.h"
 #include "physics/particle.h"
@@ -153,6 +155,11 @@ Console_t console;
 
 bool isControlPressed=false;
 bool pausePhysics=false;
+
+bool isConnected=false;
+NetHost_t *client;
+NetRepClient_t repClient;
+NetEntityClient_t netEntities;
 
 static void GameMenu_MainGame(void *userData)
 {
@@ -420,9 +427,7 @@ static void CharacterSetupIK(Animator_t *animator)
 // Build up random data for skybox and asteroid field
 void GenerateWorld(void)
 {
-	const bool connected=ClientNetwork_IsConnected();
-
-	if(connected&&camera.mode==CAMERA_MODE_CHARACTER)
+	if(isConnected&&camera.mode==CAMERA_MODE_CHARACTER)
 	{
 		camera.body.position=character.body.position;
 		camera.body.orientation=character.body.orientation;
@@ -469,7 +474,7 @@ void GenerateWorld(void)
 		memcpy(perFrame[i].skyboxUBO[1], &Skybox_UBO, sizeof(Skybox_UBO_t));
 	}
 
-	if(!connected)
+	if(!isConnected)
 	{
 		for(uint32_t i=0;i<NUM_ENEMY;i++)
 		{
@@ -504,7 +509,7 @@ void GenerateWorld(void)
 	characterEntityID=UINT32_MAX;
 	characterAnimID=UINT32_MAX;
 
-	if(connected)
+	if(isConnected)
 	{
 		CameraSetFlight(&camera);
 	}
@@ -533,7 +538,7 @@ void GenerateWorld(void)
 	}
 
 	// Set up entities to be processed
-	if(!connected)
+	if(!isConnected)
 	{
 		for(uint32_t i=0;i<numAsteroids;i++)
 			asteroidModels[i].entityID=EntityList_Add(&entityList, &asteroids[i], false, asteroidModels[i].modelID, asteroidModels[i].tex0ID, asteroidModels[i].tex1ID, ENTITYOBJECTTYPE_FIELD, AsteroidTransform);
@@ -883,7 +888,7 @@ void Thread_Physics(void *arg)
 		physicsSteps++;
 
 		// Run local simulation unless connected to a server.
-		if(!ClientNetwork_IsConnected())
+		if(!isConnected)
 		{
 			if(!pausePhysics)
 			{
@@ -1085,7 +1090,7 @@ void Thread_Physics(void *arg)
 		}
 
 		// Keep the flight camera and active character body moving when local simulation is paused or networked.
-		if(pausePhysics||ClientNetwork_IsConnected())
+		if(pausePhysics||isConnected)
 		{
 			PhysicsIntegrate(&camera.body, dt);
 
@@ -1165,13 +1170,58 @@ static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 	);
 }
 
+static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody_t *body)
+{
+	uint32_t model=MODEL_ASTEROID1+modelID;
+	uint32_t tex0ID=TEXTURE_ASTEROID1+(2*modelID+0);
+	uint32_t tex1ID=TEXTURE_ASTEROID1+(2*modelID+1);
+
+	EntityTransformFunc transform=NULL;
+
+	if(objectType==ENTITYOBJECTTYPE_FIELD)
+		transform=AsteroidTransform;
+
+	return EntityList_Add(&entityList, body, false, model, tex0ID, tex1ID, (EntityObjectType_e)objectType, transform);
+}
+
 // Render call from system main event loop
 void MainLoop(void)
 {
 	static uint32_t index=0, imageIndex[3]={ 0, 0, 0 };
 	static bool acousticTestKeyWasPressed=false;
 
-	ClientNetwork_Update(GetClock(), fDeltaTime);
+	if(client)
+	{
+		NetHost_Receive(client, GetClock());
+		NetMsg_t msg={ 0 };
+
+		while(NetHost_Poll(client, &msg))
+		{
+			if(msg.type==NETMSG_CONNECT)
+			{
+				EntityList_Clear(&entityList);
+				Animation_Clear(&animationSystem);
+				lights.lights.size=0;
+
+				netEntities.list=&entityList;
+				netEntities.create=CreateNetEntity;
+				netEntities.ownedID=UINT32_MAX;
+				NetRepClient_Init(&repClient, NetEntity_Callbacks(&netEntities));
+
+				isConnected=true;
+			}
+
+			if(msg.type==NETMSG_DISCONNECT)
+			{
+				GenerateWorld();
+				isConnected=false;
+			}
+
+			NetRepClient_Message(&repClient, &msg);
+		}
+
+		NetHost_Flush(client, GetClock());
+	}
 
 	const float frameDt=fmaxf(fDeltaTime, 0.0001f);
 
@@ -1328,16 +1378,30 @@ void Console_CmdConnect(Console_t *console, const char *param)
 			}
 		}
 
-		if(!ClientNetwork_Init(NETWORK_ADDRESS(a, b, c, d), 4545, &camera))
-			ConsolePrint(console, "Connect failed.");
-		else
-			GenerateWorld();
+		client=NetHost_Create();
+
+		if(!client)
+		{
+			DBGPRINTF(DEBUG_ERROR, "NetHost_Create failed.\n");
+
+			return;
+		}
+
+		if(!NetHost_Connect(client, (NetAddress_t) { .host=NETWORK_ADDRESS(a, b, c, d), .port=4545 }))
+		{
+			DBGPRINTF(DEBUG_ERROR, "NetHost_Connected failed.\n");
+			NetHost_Destroy(client);
+
+			return;			
+		}
 	}
 }
 
 void Console_CmdDisconnect(Console_t *console, const char *param)
 {
-	ClientNetwork_Destroy();
+	NetRepClient_Reset(&repClient);
+	NetHost_Destroy(client);
+	client=NULL;
 }
 
 void Fire(void *arg)
@@ -1388,7 +1452,7 @@ void Console_CmdCharacter(Console_t *console, const char *param)
 
 	if(strcmp(param, "on")==0)
 	{
-		if(ClientNetwork_IsConnected())
+		if(isConnected)
 		{
 			ConsolePrint(console, "Character mode isn't available while connected.");
 			return;
@@ -1776,8 +1840,6 @@ void Destroy(void)
 	Lights_Destroy(&lights);
 
 	PhysicsRecorder_Shutdown();
-
-	ClientNetwork_Destroy();
 
 	EntityList_Destroy(&entityList);
 	Animation_Destroy(&animationSystem);
