@@ -7,6 +7,7 @@
 #include "physics/physics.h"
 #include "system/threads.h"
 #include "vulkan/vulkan.h"
+#include "perframe.h"
 
 extern VkuSwapchain_t swapchain;
 
