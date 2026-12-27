@@ -5,7 +5,7 @@
 #include <winsock.h>
 #else
 #include <sys/socket.h>
-#include <sys/unistd.h>
+#include <unistd.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <errno.h>
