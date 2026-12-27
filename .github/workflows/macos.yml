@@ -35,7 +35,8 @@ jobs:
           mkdir -p $C/MacOS $C/Frameworks $C/Resources/vulkan/icd.d
           cp build/vkEngine $C/MacOS/
           cp -R assets config.ini $C/Resources/
-          cp -L "$VULKAN_SDK/lib/libvulkan.1.dylib" "$VULKAN_SDK/lib/libvulkan_kosmickrisp.dylib" $C/Frameworks/
+          cp -L "$VULKAN_SDK/lib/libvulkan_kosmickrisp.dylib" $C/Frameworks/
+          ditto "$VULKAN_SDK/lib/vulkan.framework" $C/Frameworks/vulkan.framework
           sed 's#"library_path" *: *"[^"]*"#"library_path": "../../../Frameworks/libvulkan_kosmickrisp.dylib"#' \
             "$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json" > $C/Resources/vulkan/icd.d/libkosmickrisp_icd.json
           cat > $C/Info.plist <<'PLIST'

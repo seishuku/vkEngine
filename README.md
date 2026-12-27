@@ -18,6 +18,7 @@ This is an on-going learning experience for me and for anyone else that can lear
 - Experimental path traced audio. This may be redone, not sure if I like the direction it's going.
 - Improve physics? Box stack is better, but good enough?
 - Improve networking (this is better now, [server here](https://github.com/seishuku/vkEngineServer))
+- Improve MacOS support (currently rendering hangs and loses device, but does run; need to implement gamepad/joystick input)
 - ???
 - Profit?
 
@@ -129,3 +130,4 @@ Where XXX.XXX.XXX.XXX is the remote IP.
 - Windows x64
 - Linux x64/aarch64
 - Android ARM64
+- MacOS (Apple Silicon, *WIP*)
