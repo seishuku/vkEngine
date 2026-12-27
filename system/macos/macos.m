@@ -14,6 +14,8 @@
 #include "../../engine.h"
 #include "../../render.h"
 
+MemZone_t *zone;
+
 bool isDone=false;
 bool toggleFullscreen=true;
 float fps=0.0f, fDeltaTime=0.0f, fTime=0.0f;
