@@ -10,7 +10,13 @@
 #define NETGAME_PLAYER_STATE	0x02	// Client to server, unreliable
 #define NETGAME_IMPULSE			0x03	// Server to client, reliable
 #define NETGAME_FIRE			0x04	// Client to server, reliable
+#define NETGAME_SEED			0x05	// Server to client, reliable
 #define NETGAME_STATE_RATE		(1.0/60.0)
+
+typedef struct
+{
+	uint32_t type, seed;
+} NetGameSeed_t;
 
 typedef struct
 {

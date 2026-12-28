@@ -1310,8 +1310,9 @@ void MainLoop(void)
 	if(client)
 	{
 		bool lost=false;
+		double now=GetClock();
 
-		NetHost_Receive(client, GetClock());
+		NetHost_Receive(client, now);
 		NetMsg_t msg={ 0 };
 
 		while(NetHost_Poll(client, &msg))
@@ -1320,6 +1321,14 @@ void MainLoop(void)
 			{
 				// Clears the local world and switches to the flight camera
 				isConnected=true;
+			}
+			else if(msg.size==sizeof(NetGameSeed_t)&&msg.data[0]==NETGAME_SEED)
+			{
+				NetGameSeed_t seedMessage;
+				memcpy(&seedMessage, msg.data, sizeof(seedMessage));
+
+				DBGPRINTF(DEBUG_INFO, "Seed: %d\n", seedMessage.seed);
+				RandomSeed(seedMessage.seed);
 				GenerateWorld();
 				lights.lights.size=0;
 
@@ -1356,9 +1365,9 @@ void MainLoop(void)
 		else
 		{
 			// Report where we are
-			if(isConnected&&GetClock()>=playerStateTimer)
+			if(isConnected&&now>=playerStateTimer)
 			{
-				playerStateTimer=GetClock()+NETGAME_STATE_RATE;
+				playerStateTimer=now+NETGAME_STATE_RATE;
 
 				NetGamePlayerState_t report={ .type=NETGAME_PLAYER_STATE, .sequence=++playerStateSequence, .impulses=impulsesApplied };
 				memcpy(report.state.position, &camera.body.position, sizeof(report.state.position));
@@ -1369,7 +1378,7 @@ void MainLoop(void)
 				NetHost_Send(client, 0, NET_UNRELIABLE, &report, sizeof(report));
 			}
 
-			NetHost_Flush(client, GetClock());
+			NetHost_Flush(client, now);
 		}
 	}
 
