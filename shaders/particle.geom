@@ -42,13 +42,25 @@ void main()
 	vUV=vec2(0.0, 1.0);
 	EmitVertex();
 
+	vColor=gColor[0];
+	vVelocity=(view*vec4(gVelocity[0].xyz, 0.0)).xyz;
+	vPosition=(view*vec4(gPosition[0].xyz, 1.0)).xyz;
+
 	gl_Position=projection*view*vec4(gPosition[0].xyz-Right.xyz*Scale-Up.xyz*Scale, 1.0);
 	vUV=vec2(0.0, 0.0);
 	EmitVertex();
 
+	vColor=gColor[0];
+	vVelocity=(view*vec4(gVelocity[0].xyz, 0.0)).xyz;
+	vPosition=(view*vec4(gPosition[0].xyz, 1.0)).xyz;
+
 	gl_Position=projection*view*vec4(gPosition[0].xyz+Right.xyz*Scale+Up.xyz*Scale, 1.0);
 	vUV=vec2(1.0, 1.0);
 	EmitVertex();
+
+	vColor=gColor[0];
+	vVelocity=(view*vec4(gVelocity[0].xyz, 0.0)).xyz;
+	vPosition=(view*vec4(gPosition[0].xyz, 1.0)).xyz;
 
 	gl_Position=projection*view*vec4(gPosition[0].xyz+Right.xyz*Scale-Up.xyz*Scale, 1.0);
 	vUV=vec2(1.0, 0.0);
