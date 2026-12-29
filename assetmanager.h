@@ -91,4 +91,12 @@ AssetManager_t *AssetManager_GetAsset(AssetManager_t *assets, uint32_t ID);
 bool AssetManagerLoad(AssetManager_t *assets, uint32_t numAssets);
 void AssetManagerDestroy(AssetManager_t *assets, uint32_t numAssets);
 
+typedef struct
+{
+	VkuBuffer_t vertices;
+	VkuBuffer_t indices;
+} GlobalMesh_t;
+
+extern GlobalMesh_t globalMesh;
+
 #endif

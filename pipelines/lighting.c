@@ -182,6 +182,9 @@ void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList,
 {
 	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipeline.pipeline);
 
+	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
+	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
+
 	for(uint32_t b=0;b<entityList->culledBatchCount;b++)
 	{
 		const EntityBatch_t *batch=&entityList->culledBatches[b];
@@ -204,16 +207,11 @@ void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList,
 
 		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 0, 1, &mainPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
 
-		vkCmdBindVertexBuffers(commandBuffer, 0, 1, &model->vertexBuffer.buffer, &(VkDeviceSize){0});
-
 		// Offset the instance buffer binding to the start of this batch
 		VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;
 		vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[index].culledInstanceBuffer.buffer, &instanceOffset);
 
 		for(uint32_t m=0;m<model->numMesh;m++)
-		{
-			vkCmdBindIndexBuffer(commandBuffer, model->mesh[m].indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-			vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, 0, 0, 0);
-		}
+			vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, model->mesh[m].firstIndex, model->baseVertex, 0);
 	}
 }

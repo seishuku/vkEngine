@@ -521,6 +521,9 @@ void Lights_UpdateShadowMaps(Lights_t *lights, VkCommandBuffer commandBuffer, co
 
 	bool descriptorReady=false;
 
+	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
+	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
+
 	for(size_t i=0;i<List_GetCount(&lights->lights);i++)
 	{
 		const Light_t *light=List_GetPointer(&lights->lights, i);
@@ -571,7 +574,7 @@ void Lights_UpdateShadowMaps(Lights_t *lights, VkCommandBuffer commandBuffer, co
 
 				const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
 
-				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &model->vertexBuffer.buffer, &(VkDeviceSize){0});
+				// vkCmdBindVertexBuffers(commandBuffer, 0, 1, &model->vertexBuffer.buffer, &(VkDeviceSize){0});
 
 				// Offset the instance buffer binding to the start of this batch
 				VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;
@@ -579,8 +582,8 @@ void Lights_UpdateShadowMaps(Lights_t *lights, VkCommandBuffer commandBuffer, co
 
 				for(uint32_t m=0;m<model->numMesh;m++)
 				{
-					vkCmdBindIndexBuffer(commandBuffer, model->mesh[m].indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-					vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, 0, 0, 0);
+					// vkCmdBindIndexBuffer(commandBuffer, model->mesh[m].indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
+					vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, model->mesh[m].firstIndex, model->baseVertex, 0);
 				}
 			}
 

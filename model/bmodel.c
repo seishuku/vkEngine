@@ -474,6 +474,7 @@ void BuildMemoryBuffersBModel(VkuContext_t *context, BModel_t *model)
 	VkCommandBuffer copyCommand=VK_NULL_HANDLE;
 	VkuBuffer_t stagingBuffer;
 
+#if 0
 	// Vertex data on device memory
 	vkuCreateGPUBuffer(context, &model->vertexBuffer, sizeof(float)*28*model->numVertex, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 
@@ -573,26 +574,30 @@ void BuildMemoryBuffersBModel(VkuContext_t *context, BModel_t *model)
 		// Delete staging data
 		vkuDestroyBuffer(context, &stagingBuffer);
 	}
+#endif
 
-	// Bone data on device memory
-	vkuCreateGPUBuffer(context, &model->boneBuffer, sizeof(matrix)*model->numBone, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+	if(model->numBone)
+	{
+		// Bone data on device memory
+		vkuCreateGPUBuffer(context, &model->boneBuffer, sizeof(matrix)*model->numBone, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 
-	// Create staging buffer to transfer from host memory to device memory
-	vkuCreateHostBuffer(context, &stagingBuffer, sizeof(matrix)*model->numBone, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+		// Create staging buffer to transfer from host memory to device memory
+		vkuCreateHostBuffer(context, &stagingBuffer, sizeof(matrix)*model->numBone, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
 
-	if(!stagingBuffer.memory->mappedPointer)
-		return;
+		if(!stagingBuffer.memory->mappedPointer)
+			return;
 
-	matrix *mPtr=(matrix *)stagingBuffer.memory->mappedPointer;
+		matrix *mPtr=(matrix *)stagingBuffer.memory->mappedPointer;
 
-	for(uint32_t j=0;j<model->numBone;j++)
-		*mPtr++=model->bone[j].inverseBind;
+		for(uint32_t j=0;j<model->numBone;j++)
+			*mPtr++=model->bone[j].inverseBind;
 
-	// Copy to device memory
-	copyCommand=vkuOneShotCommandBufferBegin(context);
-	vkCmdCopyBuffer(copyCommand, stagingBuffer.buffer, model->boneBuffer.buffer, 1, &(VkBufferCopy) {.srcOffset=0, .dstOffset=0, .size=sizeof(matrix)*model->numBone });
-	vkuOneShotCommandBufferEnd(context, copyCommand);
+		// Copy to device memory
+		copyCommand=vkuOneShotCommandBufferBegin(context);
+		vkCmdCopyBuffer(copyCommand, stagingBuffer.buffer, model->boneBuffer.buffer, 1, &(VkBufferCopy) {.srcOffset=0, .dstOffset=0, .size=sizeof(matrix)*model->numBone });
+		vkuOneShotCommandBufferEnd(context, copyCommand);
 
-	// Delete staging data
-	vkuDestroyBuffer(context, &stagingBuffer);
+		// Delete staging data
+		vkuDestroyBuffer(context, &stagingBuffer);
+	}
 }

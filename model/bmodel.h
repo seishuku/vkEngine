@@ -25,7 +25,8 @@ typedef struct
 	uint32_t numFace;
 	uint32_t *face;
 
-	VkuBuffer_t indexBuffer;
+	// first index in global pool
+	size_t firstIndex;
 } BModel_Mesh_t;
 
 typedef struct
@@ -61,11 +62,11 @@ typedef struct
 	float *normal;
 	BModel_VertexWeight_t *weight;
 
-	VkuBuffer_t vertexBuffer;
+	// base vertex offset into global pool
+	size_t baseVertex;
 
 	uint32_t numBone;
 	BModel_Bone_t *bone;
-
 	VkuBuffer_t boneBuffer;
 
 	vec3 bBoxMin;

@@ -6,6 +6,139 @@
 #include "engine.h"
 #include "assetmanager.h"
 
+GlobalMesh_t globalMesh;
+
+static bool BuildGlobalMeshPool(void)
+{
+	size_t vertexTotal=0;
+	size_t indexTotal=0;
+	size_t largestStaging=0;
+
+	// First pass to find total size for buffers, find largest needed staging buffer, and set up base vertex and first index
+	for(uint32_t i=0;i<NUM_ASSETS;i++)
+	{
+		if(assets[i].type==ASSET_MODEL)
+		{
+			BModel_t *model=&assets[i].model;
+
+			model->baseVertex=vertexTotal;
+			vertexTotal+=model->numVertex;
+			largestStaging=max(largestStaging, sizeof(float)*28*model->numVertex);
+
+			for(uint32_t j=0;j<model->numMesh;j++)
+			{
+				const uint32_t numIndex=model->mesh[j].numFace*3;
+
+				model->mesh[j].firstIndex=indexTotal;
+				indexTotal+=numIndex;
+
+				largestStaging=max(largestStaging, sizeof(uint32_t)*numIndex);
+			}
+		}
+	}
+
+	// Allocate a single staging buffer from the larest known needed size
+	VkuBuffer_t staging;
+	if(!vkuCreateHostBuffer(&vkContext, &staging, largestStaging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT))
+		return false;
+
+	// Allocate the global GPU pools
+	if(!vkuCreateGPUBuffer(&vkContext, &globalMesh.vertices, sizeof(float)*28*vertexTotal, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT))
+		return false;
+
+	if(!vkuCreateGPUBuffer(&vkContext, &globalMesh.indices, sizeof(uint32_t)*indexTotal, VK_BUFFER_USAGE_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT))
+		return false;
+
+	// Second pass to copy actual data
+	for(uint32_t i=0;i<NUM_ASSETS;i++)
+	{
+		if(assets[i].type==ASSET_MODEL)
+		{
+			const BModel_t *model=&assets[i].model;
+
+			float *fPtr=(float *)staging.memory->mappedPointer;
+
+			for(uint32_t j=0;j<model->numVertex;j++)
+			{
+				*fPtr++=model->vertex[3*j+0];
+				*fPtr++=model->vertex[3*j+1];
+				*fPtr++=model->vertex[3*j+2];
+				*fPtr++=1.0f;
+
+				*fPtr++=model->UV[2*j+0];
+				*fPtr++=1.0f-model->UV[2*j+1];
+				*fPtr++=0.0f;
+				*fPtr++=0.0f;
+
+				*fPtr++=model->tangent[3*j+0];
+				*fPtr++=model->tangent[3*j+1];
+				*fPtr++=model->tangent[3*j+2];
+				*fPtr++=0.0f;
+
+				*fPtr++=model->binormal[3*j+0];
+				*fPtr++=model->binormal[3*j+1];
+				*fPtr++=model->binormal[3*j+2];
+				*fPtr++=0.0f;
+
+				*fPtr++=model->normal[3*j+0];
+				*fPtr++=model->normal[3*j+1];
+				*fPtr++=model->normal[3*j+2];
+				*fPtr++=0.0f;
+
+				if(model->weight)
+				{
+					*(uint32_t *)fPtr++=model->weight[j].bone[0];
+					*(uint32_t *)fPtr++=model->weight[j].bone[1];
+					*(uint32_t *)fPtr++=model->weight[j].bone[2];
+					*(uint32_t *)fPtr++=model->weight[j].bone[3];
+
+					*fPtr++=model->weight[j].weight[0];
+					*fPtr++=model->weight[j].weight[1];
+					*fPtr++=model->weight[j].weight[2];
+					*fPtr++=model->weight[j].weight[3];
+				}
+				else
+				{
+					*(uint32_t *)fPtr++=0;
+					*(uint32_t *)fPtr++=0;
+					*(uint32_t *)fPtr++=0;
+					*(uint32_t *)fPtr++=0;
+
+					*fPtr++=0.0f;
+					*fPtr++=0.0f;
+					*fPtr++=0.0f;
+					*fPtr++=0.0f;
+				}
+			}
+
+			VkCommandBuffer command=vkuOneShotCommandBufferBegin(&vkContext);
+			vkCmdCopyBuffer(command, staging.buffer, globalMesh.vertices.buffer, 1, &(VkBufferCopy)
+			{
+				.dstOffset=sizeof(float)*28*model->baseVertex,
+				.size=model->numVertex*28*sizeof(float),
+				.srcOffset=0
+			});
+			vkuOneShotCommandBufferEnd(&vkContext, command);
+
+			for(uint32_t j=0;j<model->numMesh;j++)
+			{
+				memcpy(staging.memory->mappedPointer, model->mesh[j].face, sizeof(uint32_t)*3*model->mesh[j].numFace);
+
+				command=vkuOneShotCommandBufferBegin(&vkContext);
+				vkCmdCopyBuffer(command, staging.buffer, globalMesh.indices.buffer, 1, &(VkBufferCopy)
+				{
+					.dstOffset=sizeof(uint32_t)*model->mesh[j].firstIndex,
+					.size=model->mesh[j].numFace*3*sizeof(uint32_t),
+					.srcOffset=0
+				});
+				vkuOneShotCommandBufferEnd(&vkContext, command);
+			}
+		}
+	}
+
+	return true;
+}
+
 // Layout is:
 // { asset index, asset type, asset filename, asset loading flags }
 // Index mapping is done through assetIndices to access asset by enum name for fast lookup.
@@ -42,7 +175,7 @@ AssetManager_t assets[]=
 	{ TEXTURE_FOX,					ASSET_TEXTURE,		"assets/fox.tga",					IMAGE_NEAREST },
 	{ TEXTURE_CROSSHAIR,        	ASSET_TEXTURE,		"assets/crosshair.qoi",				IMAGE_NONE },
 	{ TEXTURE_CONSOLEBG,			ASSET_TEXTURE,		"assets/splash.qoi",				IMAGE_NONE },
-	
+
 	{ MODEL_ASTEROID1,          	ASSET_MODEL,		"assets/models/asteroid1.bmodel" },
 	{ MODEL_ASTEROID2,          	ASSET_MODEL,		"assets/models/asteroid2.bmodel" },
 	{ MODEL_ASTEROID3,          	ASSET_MODEL,		"assets/models/asteroid3.bmodel" },
@@ -137,6 +270,8 @@ bool AssetManagerLoad(AssetManager_t *assets, uint32_t numAssets)
 		assetIndices[assets[i].index]=i;
 	}
 
+	BuildGlobalMeshPool();
+
 	return true;
 }
 
@@ -155,10 +290,10 @@ void AssetManagerDestroy(AssetManager_t *assets, uint32_t numAssets)
 			case ASSET_MODEL:
 			{
 				vkuDestroyBuffer(&vkContext, &assets[i].model.boneBuffer);
-				vkuDestroyBuffer(&vkContext, &assets[i].model.vertexBuffer);
+				// vkuDestroyBuffer(&vkContext, &assets[i].model.vertexBuffer);
 
-				for(uint32_t j=0;j<assets[i].model.numMesh;j++)
-					vkuDestroyBuffer(&vkContext, &assets[i].model.mesh[j].indexBuffer);
+				// for(uint32_t j=0;j<assets[i].model.numMesh;j++)
+				// 	vkuDestroyBuffer(&vkContext, &assets[i].model.mesh[j].indexBuffer);
 
 				FreeBModel(&assets[i].model);
 				break;
@@ -180,4 +315,7 @@ void AssetManagerDestroy(AssetManager_t *assets, uint32_t numAssets)
 				DBGPRINTF(DEBUG_ERROR, "Unknown asset type.\n");
 		}
 	}
+
+	vkuDestroyBuffer(&vkContext, &globalMesh.vertices);
+	vkuDestroyBuffer(&vkContext, &globalMesh.indices);
 }

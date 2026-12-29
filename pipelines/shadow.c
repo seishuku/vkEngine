@@ -268,6 +268,11 @@ bool CreateShadowPipeline(void)
 
 void ShadowUpdateMap(VkCommandBuffer commandBuffer, const EntityList_t *entityList, uint32_t frameIndex, VkDescriptorPool descriptorPool)
 {
+	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
+	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
+
+	vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[frameIndex].instanceBuffer.buffer, &(VkDeviceSize){ 0 });
+
 	for(uint32_t cascade=0;cascade<NUM_CASCADES;cascade++)
 	{
 		vkCmdBeginRenderPass(commandBuffer, &(VkRenderPassBeginInfo)
@@ -305,28 +310,7 @@ void ShadowUpdateMap(VkCommandBuffer commandBuffer, const EntityList_t *entityLi
 		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, shadowPipeline.pipelineLayout, 0, 1, &shadowPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
 
 		// Draw entity batches
-		for(uint32_t b=0;b<entityList->batchCount;b++)
-		{
-			const EntityBatch_t *batch=&entityList->batches[b];
-
-			if(batch->noRender)
-				continue;
-
-			const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
-
-			vkCmdBindVertexBuffers(commandBuffer, 0, 1, &model->vertexBuffer.buffer, &(VkDeviceSize){0});
-
-			// Offset the instance buffer binding to the start of this batch
-			VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;
-			vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[frameIndex].instanceBuffer.buffer, &instanceOffset);
-
-			for(uint32_t m=0;m<model->numMesh;m++)
-			{
-				vkCmdBindIndexBuffer(commandBuffer, model->mesh[m].indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-				vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, 0, 0, 0);
-			}
-		}
-
+		vkCmdDrawIndexedIndirect(commandBuffer, entityList->perFrame[frameIndex].indirectBuffer.buffer, 0, entityList->perFrame[frameIndex].drawCount, sizeof(VkDrawIndexedIndirectCommand));
 		vkCmdEndRenderPass(commandBuffer);
 	}
 }

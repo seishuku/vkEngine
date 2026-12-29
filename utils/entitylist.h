@@ -94,6 +94,10 @@ typedef struct
 
 		VkuBuffer_t culledInstanceBuffer;
 		EntityInstance_t *culledInstancePtr;
+
+		uint32_t drawCount;
+		VkuBuffer_t indirectBuffer;
+		VkDrawIndexedIndirectCommand *indirectPtr;
 	} perFrame[VKU_MAX_FRAME_COUNT];
 } EntityList_t;
 

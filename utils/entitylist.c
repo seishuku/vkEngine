@@ -51,6 +51,11 @@ bool EntityList_Init(EntityList_t *list)
 			goto fail;
 
 		list->perFrame[i].culledInstancePtr=list->perFrame[i].culledInstanceBuffer.memory->mappedPointer;
+
+		if(!vkuCreateHostBuffer(&vkContext, &list->perFrame[i].indirectBuffer, sizeof(VkDrawIndexedIndirectCommand)*MAX_ENTITY, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT))
+			goto fail;
+
+		list->perFrame[i].indirectPtr=list->perFrame[i].indirectBuffer.memory->mappedPointer;
 	}
 
 	list->dirty=false;
@@ -73,6 +78,9 @@ void EntityList_Destroy(EntityList_t *list)
 
 		if(list->perFrame[i].culledInstanceBuffer.buffer)
 			vkuDestroyBuffer(&vkContext, &list->perFrame[i].culledInstanceBuffer);
+
+		if(list->perFrame[i].indirectBuffer.buffer)
+			vkuDestroyBuffer(&vkContext, &list->perFrame[i].indirectBuffer);
 	}
 
 	Zone_Free(zone, list->batches);
@@ -495,5 +503,30 @@ void EntityList_UpdateInstances(EntityList_t *list, uint32_t frameIndex)
 			culledDst[i].paletteOffset=animationSystem.animators[entity->animationID].paletteOffset;
 		else
 			culledDst[i].paletteOffset=UINT32_MAX;
+	}
+
+	list->perFrame[frameIndex].drawCount=0;
+
+	for(uint32_t b=0;b<list->batchCount;b++)
+	{
+		const EntityBatch_t *batch=&list->batches[b];
+
+		if(batch->noRender)
+			continue;
+
+		const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
+
+		for(uint32_t m=0;m<model->numMesh;m++)
+		{
+			list->perFrame[frameIndex].indirectPtr[list->perFrame[frameIndex].drawCount++]=(VkDrawIndexedIndirectCommand)
+			{
+				.indexCount=model->mesh[m].numFace*3,
+				.instanceCount=batch->instanceCount,
+				.firstIndex=model->mesh[m].firstIndex,
+				.vertexOffset=model->baseVertex,
+				.firstInstance=batch->instanceOffset
+			};
+		}
+
 	}
 }
