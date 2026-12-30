@@ -136,6 +136,8 @@ static bool BuildGlobalMeshPool(void)
 		}
 	}
 
+	vkuDestroyBuffer(&vkContext, &staging);
+
 	return true;
 }
 
