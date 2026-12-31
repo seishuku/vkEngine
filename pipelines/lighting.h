@@ -10,6 +10,6 @@ extern VkRenderPass renderPass;
 
 bool CreateLightingPipeline(void);
 void DestroyLighting(void);
-void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList, uint32_t index, uint32_t eye, VkDescriptorPool descriptorPool);
+void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList, uint32_t index, uint32_t eye);
 
 #endif

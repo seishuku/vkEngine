@@ -35,6 +35,7 @@ typedef struct
 	bool noRender;
 	uint32_t modelID;
 	uint32_t textureIDs[2];
+	uint32_t materialIndex;
 
 	uint32_t animationID;
 
@@ -62,7 +63,8 @@ typedef struct
 {
 	matrix transform;
 	uint32_t paletteOffset;
-	uint32_t pad[3];
+	uint32_t materialIndex;
+	uint32_t pad[2];
 } EntityInstance_t;
 
 typedef struct
@@ -100,6 +102,10 @@ typedef struct
 		uint32_t drawCount;
 		VkuBuffer_t indirectBuffer;
 		VkDrawIndexedIndirectCommand *indirectPtr;
+
+		uint32_t culledDrawCount;
+		VkuBuffer_t culledIndirectBuffer;
+		VkDrawIndexedIndirectCommand *culledIndirectPtr;
 	} perFrame[VKU_MAX_FRAME_COUNT];
 } EntityList_t;
 

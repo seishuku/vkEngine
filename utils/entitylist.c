@@ -10,20 +10,6 @@
 #include "../perframe.h"
 #include "entitylist.h"
 
-static EntityList_t *sortList;
-
-static int EntitySortCompare(const void *a, const void *b)
-{
-	const Entity_t *ea=&sortList->entities[*(const uint32_t *)a];
-	const Entity_t *eb=&sortList->entities[*(const uint32_t *)b];
-
-	if(ea->modelID!=eb->modelID)
-		return (int)ea->modelID-(int)eb->modelID;
-	if(ea->textureIDs[0]!=eb->textureIDs[0])
-		return (int)ea->textureIDs[0]-(int)eb->textureIDs[0];
-	return (int)ea->textureIDs[1]-(int)eb->textureIDs[1];
-}
-
 EntityList_t *EntityList_Init(void)
 {
 	EntityList_t *list=Zone_Calloc(zone, sizeof(*list), 1);
@@ -62,6 +48,11 @@ EntityList_t *EntityList_Init(void)
 			goto fail;
 
 		list->perFrame[i].indirectPtr=list->perFrame[i].indirectBuffer.memory->mappedPointer;
+
+		if(!vkuCreateHostBuffer(&vkContext, &list->perFrame[i].culledIndirectBuffer, sizeof(VkDrawIndexedIndirectCommand)*MAX_ENTITY, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT))
+			goto fail;
+
+		list->perFrame[i].culledIndirectPtr=list->perFrame[i].culledIndirectBuffer.memory->mappedPointer;
 	}
 
 	list->dirty=false;
@@ -123,8 +114,18 @@ uint32_t EntityList_Add(EntityList_t *list, RigidBody_t *body, bool noRender, ui
 		.textureIDs[0]=tex0,
 		.textureIDs[1]=tex1,
 		.animationID=UINT32_MAX,
+		.materialIndex=UINT32_MAX,
 		.transformFunc=transformFunc,
 	};
+
+	for(uint32_t i=0;i<globalMaterial.numMaterials;i++)
+	{
+		if(globalMaterial.materials[i].textureIDs[0]==tex0&&globalMaterial.materials[i].textureIDs[1]==tex1)
+		{
+			entity.materialIndex=i;
+			break;
+		}
+	}
 
 	if(body->type==RIGIDBODY_OBB)
 	{
@@ -363,6 +364,30 @@ void EntityList_RecalculateBounds(EntityList_t *list)
 	}
 }
 
+static EntityList_t *sortList;
+
+static int EntitySortCompare(const void *a, const void *b)
+{
+	const Entity_t *ea=&sortList->entities[*(const uint32_t *)a];
+	const Entity_t *eb=&sortList->entities[*(const uint32_t *)b];
+
+#if 0 // sort by model
+	if(ea->modelID!=eb->modelID)
+		return (int)ea->modelID-(int)eb->modelID;
+	if(ea->textureIDs[0]!=eb->textureIDs[0])
+		return (int)ea->textureIDs[0]-(int)eb->textureIDs[0];
+
+	return (int)ea->textureIDs[1]-(int)eb->textureIDs[1];
+#else // sort by texture
+	if(ea->textureIDs[0]!=eb->textureIDs[0])
+		return (int)ea->textureIDs[0]-(int)eb->textureIDs[0];
+	if(ea->textureIDs[1]!=eb->textureIDs[1])
+		return (int)ea->textureIDs[1]-(int)eb->textureIDs[1];
+
+	return (int)ea->modelID-(int)eb->modelID;
+#endif
+}
+
 void EntityList_Rebuild(EntityList_t *list)
 {
 	if(!list->dirty)
@@ -429,15 +454,7 @@ void EntityList_Rebuild(EntityList_t *list)
 
 			b->animationID=entity->animationID;
 
-			for(uint32_t j=0;j<globalMaterial.numMaterials;j++)
-			{
-				if(globalMaterial.materials[j].textureIDs[0]==entity->textureIDs[0]&&
-				   globalMaterial.materials[j].textureIDs[1]==entity->textureIDs[1])
-				{
-					b->materialIndex=j;
-					break;
-				}
-			}
+			b->materialIndex=entity->materialIndex;
 
 			b->instanceOffset=i;
 			b->instanceCount=0;
@@ -514,6 +531,11 @@ void EntityList_UpdateInstances(EntityList_t *list, uint32_t frameIndex)
 			dst[i].paletteOffset=animationSystem.animators[entity->animationID].paletteOffset;
 		else
 			dst[i].paletteOffset=UINT32_MAX;
+
+		if(entity->materialIndex!=UINT32_MAX)
+			dst[i].materialIndex=entity->materialIndex;
+		else
+			dst[i].materialIndex=0; // TODO: sub out for dummy "bad texture" later
 	}
 
 	// Update culled entities
@@ -530,8 +552,14 @@ void EntityList_UpdateInstances(EntityList_t *list, uint32_t frameIndex)
 			culledDst[i].paletteOffset=animationSystem.animators[entity->animationID].paletteOffset;
 		else
 			culledDst[i].paletteOffset=UINT32_MAX;
+
+		if(entity->materialIndex!=UINT32_MAX)
+			culledDst[i].materialIndex=entity->materialIndex;
+		else
+			culledDst[i].materialIndex=0; // TODO: sub out for dummy "bad texture" later
 	}
 
+	// Full entity draw (used for shadow)
 	list->perFrame[frameIndex].drawCount=0;
 
 	for(uint32_t b=0;b<list->batchCount;b++)
@@ -555,5 +583,30 @@ void EntityList_UpdateInstances(EntityList_t *list, uint32_t frameIndex)
 			};
 		}
 
+	}
+
+	// Culled entity draw
+	list->perFrame[frameIndex].culledDrawCount=0;
+
+	for(uint32_t b=0;b<entityList->culledBatchCount;b++)
+	{
+		const EntityBatch_t *batch=&entityList->culledBatches[b];
+
+		if(batch->noRender)
+			continue;
+
+		const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
+
+		for(uint32_t m=0;m<model->numMesh;m++)
+		{
+			list->perFrame[frameIndex].culledIndirectPtr[list->perFrame[frameIndex].culledDrawCount++]=(VkDrawIndexedIndirectCommand)
+			{
+				.indexCount=model->mesh[m].numFace*3,
+				.instanceCount=batch->instanceCount,
+				.firstIndex=model->mesh[m].firstIndex,
+				.vertexOffset=model->baseVertex,
+				.firstInstance=batch->instanceOffset
+			};
+		}
 	}
 }

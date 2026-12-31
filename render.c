@@ -580,8 +580,8 @@ void Thread_Main(void *arg)
 	DrawSkybox(data->perFrame[data->index].secCommandBuffer[data->eye], data->index, data->eye, data->perFrame[data->index].descriptorPool[data->eye]);
 	//////
 
-	////// Asteroids
-	DrawLighting(data->perFrame[data->index].secCommandBuffer[data->eye], entityList, data->index, data->eye, data->perFrame[data->index].descriptorPool[data->eye]);
+	////// Primary objects using lighting pipeline
+	DrawLighting(data->perFrame[data->index].secCommandBuffer[data->eye], entityList, data->index, data->eye);
 	//////
 
 #if 1
