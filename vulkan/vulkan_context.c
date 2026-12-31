@@ -253,7 +253,7 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 	context->descriptorIndexingExtension=VK_FALSE;
 
 	// Enable extensions that are supported
-	const char **enabledExtensions=(const char **)Zone_Malloc(zone, sizeof(const char **)*(extensionCount+6));
+	const char **enabledExtensions=(const char **)Zone_Malloc(zone, sizeof(const char **)*(extensionCount+7));
 	uint32_t numEnabledExtensions=0;
 
 	for(uint32_t i=0;i<extensionPropertyCount;i++)
@@ -349,9 +349,15 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 
 	Zone_Free(zone, extensionProperties);
 
+	if(!context->descriptorIndexingExtension)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Missing required descriptor indexing extension!\n");
+		return VK_FALSE;
+	}
+
 	if(!context->swapchainExtension)
 	{
-		DBGPRINTF(DEBUG_ERROR, "Missing required device extensions!\n");
+		DBGPRINTF(DEBUG_ERROR, "Missing required swapchain extensions!\n");
 		return VK_FALSE;
 	}
 

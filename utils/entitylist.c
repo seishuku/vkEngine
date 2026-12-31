@@ -374,21 +374,7 @@ static int EntitySortCompare(const void *a, const void *b)
 	const Entity_t *ea=&sortList->entities[*(const uint32_t *)a];
 	const Entity_t *eb=&sortList->entities[*(const uint32_t *)b];
 
-#if 0 // sort by model
-	if(ea->modelID!=eb->modelID)
-		return (int)ea->modelID-(int)eb->modelID;
-	if(ea->textureIDs[0]!=eb->textureIDs[0])
-		return (int)ea->textureIDs[0]-(int)eb->textureIDs[0];
-
-	return (int)ea->textureIDs[1]-(int)eb->textureIDs[1];
-#else // sort by texture
-	if(ea->textureIDs[0]!=eb->textureIDs[0])
-		return (int)ea->textureIDs[0]-(int)eb->textureIDs[0];
-	if(ea->textureIDs[1]!=eb->textureIDs[1])
-		return (int)ea->textureIDs[1]-(int)eb->textureIDs[1];
-
 	return (int)ea->modelID-(int)eb->modelID;
-#endif
 }
 
 void EntityList_Rebuild(EntityList_t *list)
@@ -437,8 +423,6 @@ void EntityList_Rebuild(EntityList_t *list)
 		if(
 			(list->batchCount==0)||
 			(entity->modelID!=list->batches[list->batchCount-1].modelID)||
-			(entity->textureIDs[0]!=list->batches[list->batchCount-1].textureIDs[0])||
-			(entity->textureIDs[1]!=list->batches[list->batchCount-1].textureIDs[1])||
 			(entity->noRender!=list->batches[list->batchCount-1].noRender))
 		{
 			if(list->batchCount==list->batchCapacity)
@@ -452,9 +436,6 @@ void EntityList_Rebuild(EntityList_t *list)
 			b->noRender=entity->noRender;
 
 			b->modelID=entity->modelID;
-			b->textureIDs[0]=entity->textureIDs[0];
-			b->textureIDs[1]=entity->textureIDs[1];
-
 			b->animationID=entity->animationID;
 
 			b->materialIndex=entity->materialIndex;
@@ -502,10 +483,6 @@ void EntityList_FrustumCull(EntityList_t *list, const frustum frustum)
 			dst->noRender=src->noRender;
 
 			dst->modelID=src->modelID;
-
-			dst->textureIDs[0]=src->textureIDs[0];
-			dst->textureIDs[1]=src->textureIDs[1];
-
 			dst->animationID=src->animationID;
 
 			dst->materialIndex=src->materialIndex;

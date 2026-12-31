@@ -49,8 +49,6 @@ typedef struct
 	bool noRender;
 
 	uint32_t modelID;
-	uint32_t textureIDs[2];
-
 	uint32_t animationID;
 
 	uint32_t materialIndex;
