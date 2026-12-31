@@ -77,6 +77,12 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 
 	memset(pipeline, 0, sizeof(Pipeline_t));
 
+	if(!vkuInitDescriptorSet(&pipeline->descriptorSet, context->device))
+	{
+		DBGPRINTF(DEBUG_ERROR, "Unable to initialize descriptor set.\n");
+		return false;
+	}
+
 	Tokenizer_t tokenizer;
 	Tokenizer_Init(&tokenizer, length, buffer, sizeof(keywords)/sizeof(keywords[0]), keywords);
 	
@@ -88,12 +94,6 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 		// Start building up descriptor set layout ("descriptorSet { }")
 		if(Parser_MatchKeyword(&parser, "descriptorSet"))
 		{
-			if(!vkuInitDescriptorSet(&pipeline->descriptorSet, context->device))
-			{
-				DBGPRINTF(DEBUG_ERROR, "Unable to initialize descriptor set.\n");
-				return false;
-			}
-
 			if(!Parser_Expect(&parser, TOKEN_DELIMITER, '{'))
 				return false;
 
@@ -1893,7 +1893,7 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 		}
 	}
 
-	if(pipeline->descriptorSet.device&&!vkuAssembleDescriptorSetLayout(&pipeline->descriptorSet))
+	if(!vkuAssembleDescriptorSetLayout(&pipeline->descriptorSet))
 	{
 		DBGPRINTF(DEBUG_ERROR, "Unable to assemble descriptor set layout.\n");
 		return false;
@@ -1942,7 +1942,7 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 
 void DestroyPipeline(VkuContext_t *context, Pipeline_t *pipeline)
 {
-	if(pipeline->descriptorSet.layouts[pipeline->descriptorSet.ownLayout])
+	if(pipeline->descriptorSet.ownLayout!=UINT32_MAX&&pipeline->descriptorSet.layouts[pipeline->descriptorSet.ownLayout])
 		vkDestroyDescriptorSetLayout(context->device, pipeline->descriptorSet.layouts[pipeline->descriptorSet.ownLayout], VK_NULL_HANDLE);
 
 	vkDestroyPipeline(context->device, pipeline->pipeline.pipeline, VK_NULL_HANDLE);

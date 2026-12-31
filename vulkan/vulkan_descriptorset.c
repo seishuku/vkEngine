@@ -108,6 +108,10 @@ VkBool32 vkuAssembleDescriptorSetLayout(VkuDescriptorSet_t *descriptorSet)
 	if(!descriptorSet)
 		return VK_FALSE;
 
+	// No bindings, not really a failure.
+	if(descriptorSet->numBindings==0)
+		return VK_TRUE;
+
 	VkDescriptorSetLayoutCreateInfo LayoutCreateInfo=
 	{
 		.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
