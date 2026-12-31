@@ -250,6 +250,7 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 	context->getPhysicalDeviceProperties2Extension=VK_FALSE;
 	context->depthStencilResolveExtension=VK_FALSE;
 	context->createRenderPass2Extension=VK_FALSE;
+	context->descriptorIndexingExtension=VK_FALSE;
 
 	// Enable extensions that are supported
 	const char **enabledExtensions=(const char **)Zone_Malloc(zone, sizeof(const char **)*(extensionCount+6));
@@ -307,6 +308,14 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 			DBGPRINTF(DEBUG_INFO, VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME" extension is supported!\n");
 			context->createRenderPass2Extension=VK_TRUE;
 			enabledExtensions[numEnabledExtensions++]=VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME;
+			continue;
+		}
+
+		if(strcmp(extensionProperties[i].extensionName, VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME)==0)
+		{
+			DBGPRINTF(DEBUG_INFO, VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME" extension is supported!\n");
+			context->descriptorIndexingExtension=VK_TRUE;
+			enabledExtensions[numEnabledExtensions++]=VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME;
 			continue;
 		}
 
@@ -401,7 +410,22 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 
 	features.robustBufferAccess=false;
 
-	void *pNext=VK_NULL_HANDLE;
+	void *pNext=NULL;
+
+	VkPhysicalDeviceDescriptorIndexingFeatures deviceDescriptorIndexingFeatures={ 0 };
+
+	if(context->descriptorIndexingExtension)
+	{
+		deviceDescriptorIndexingFeatures=(VkPhysicalDeviceDescriptorIndexingFeatures)
+		{
+			.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT,
+			.pNext=pNext,
+			.shaderSampledImageArrayNonUniformIndexing=VK_TRUE
+		};
+
+		pNext=&deviceDescriptorIndexingFeatures;
+	}
+
 	VkPhysicalDeviceDynamicRenderingFeatures deviceDynamicRenderingFeatures={ 0 };
 
 	if(context->dynamicRenderingExtension&&
@@ -412,8 +436,10 @@ VkBool32 vkuCreateContext(VkInstance instance, VkuContext_t *context, const char
 		deviceDynamicRenderingFeatures=(VkPhysicalDeviceDynamicRenderingFeatures)
 		{
 			.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES,
+			.pNext=pNext,
 			.dynamicRendering=VK_TRUE,
 		};
+
 		pNext=&deviceDynamicRenderingFeatures;
 	}
 

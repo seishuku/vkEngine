@@ -159,7 +159,9 @@ bool CreateLightingPipeline(void)
 
 	PipelineOverrideRasterizationSamples(config.MSAA);
 
-	if(!CreatePipeline(&vkContext, &mainPipeline, renderPass, "assets/pipelines/lighting.pipeline", 1, &perFrame[0].commonSet[0].layouts[0]))
+	VkDescriptorSetLayout layouts[2]={ perFrame[0].commonSet[0].layouts[0], globalMaterial.layout };
+
+	if(!CreatePipeline(&vkContext, &mainPipeline, renderPass, "assets/pipelines/lighting.pipeline", 2, layouts))
 		return false;
 
 	PipelineOverrideRasterizationSamples(VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM);
@@ -182,35 +184,18 @@ void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList,
 {
 	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipeline.pipeline);
 
+	// Model mesh
 	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
 	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
 
+	// Instance data
 	vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[index].culledInstanceBuffer.buffer, &(VkDeviceSize){ 0 });
 
+	// Common data
 	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 0, 1, &perFrame[index].commonSet[eye].descriptorSet, 0, VK_NULL_HANDLE);
+	// Material data
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 1, 1, &globalMaterial.descriptorSet, 0, VK_NULL_HANDLE);
 
-	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 1, 1, &globalMaterial.materials[0].descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
-
+	// Draw
 	vkCmdDrawIndexedIndirect(commandBuffer, entityList->perFrame[index].culledIndirectBuffer.buffer, 0, entityList->perFrame[index].culledDrawCount, sizeof(VkDrawIndexedIndirectCommand));
-
-#if 0
-	for(uint32_t b=0;b<entityList->culledBatchCount;b++)
-	{
-		const EntityBatch_t *batch=&entityList->culledBatches[b];
-
-		if(batch->noRender)
-			continue;
-
-		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 1, 1, &globalMaterial.materials[batch->materialIndex].descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
-
-		// Offset the instance buffer binding to the start of this batch
-		VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;
-		vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[index].culledInstanceBuffer.buffer, &instanceOffset);
-
-		const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
-
-		for(uint32_t m=0;m<model->numMesh;m++)
-			vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, model->mesh[m].firstIndex, model->baseVertex, 0);
-	}
-#endif
 }

@@ -78,6 +78,9 @@ void EntityList_Destroy(EntityList_t *list)
 
 		if(list->perFrame[i].indirectBuffer.buffer)
 			vkuDestroyBuffer(&vkContext, &list->perFrame[i].indirectBuffer);
+
+		if(list->perFrame[i].culledIndirectBuffer.buffer)
+			vkuDestroyBuffer(&vkContext, &list->perFrame[i].culledIndirectBuffer);
 	}
 
 	Zone_Free(zone, list->batches);
@@ -588,9 +591,9 @@ void EntityList_UpdateInstances(EntityList_t *list, uint32_t frameIndex)
 	// Culled entity draw
 	list->perFrame[frameIndex].culledDrawCount=0;
 
-	for(uint32_t b=0;b<entityList->culledBatchCount;b++)
+	for(uint32_t b=0;b<list->culledBatchCount;b++)
 	{
-		const EntityBatch_t *batch=&entityList->culledBatches[b];
+		const EntityBatch_t *batch=&list->culledBatches[b];
 
 		if(batch->noRender)
 			continue;

@@ -8,8 +8,12 @@ layout (location=2) in mat3 iTangent;
 layout (location=5) in float iViewDepth;
 layout (location=6) in vec4 iShadow[NUM_CASCADES];
 
-layout (set=1, binding=0) uniform sampler2D TexBase;
-layout (set=1, binding=1) uniform sampler2D TexNormal;
+#define MAX_GLOBAL_MATERIALS 128 // Match asset manager max
+
+#extension GL_EXT_nonuniform_qualifier: require
+layout (location=10) flat in uint iMaterial;
+layout (set=1, binding=0) uniform sampler2D TexBase[MAX_GLOBAL_MATERIALS];
+layout (set=1, binding=1) uniform sampler2D TexNormal[MAX_GLOBAL_MATERIALS];
 
 layout (set=0, binding=0) uniform MainUBO
 {
@@ -223,8 +227,11 @@ vec3 Lights(const vec3 position, const vec3 n, const vec3 geometricNormal, float
 
 void main()
 {
-	vec4 BaseTex=texture(TexBase, iUV);
-	vec3 NormalTex=texture(TexNormal, iUV).xyz*2.0-1.0;
+//	vec4 BaseTex=texture(TexBase, iUV);
+//	vec3 NormalTex=texture(TexNormal, iUV).xyz*2.0-1.0;
+	vec4 BaseTex=texture(TexBase[nonuniformEXT(iMaterial)], iUV);
+	vec3 NormalTex=texture(TexNormal[nonuniformEXT(iMaterial)], iUV).xyz*2-1;
+
 	vec3 n=normalize(iTangent*NormalTex);
 	float ign=IGN(gl_FragCoord.xy);
 

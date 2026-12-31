@@ -107,8 +107,10 @@ typedef struct
 	struct
 	{
 		uint32_t textureIDs[2];
-		VkuDescriptorSet_t descriptorSet;
 	} materials[MAX_GLOBAL_MATERIALS];
+
+	VkDescriptorSetLayout layout;
+	VkDescriptorSet descriptorSet;
 } GlobalMaterial_t;
 
 extern GlobalMaterial_t globalMaterial;

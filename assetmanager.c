@@ -224,11 +224,6 @@ bool AddGlobalMaterial(uint32_t tex0, uint32_t tex1)
 	globalMaterial.materials[i].textureIDs[0]=tex0;
 	globalMaterial.materials[i].textureIDs[1]=tex1;
 
-	vkuInitDescriptorSet(&globalMaterial.materials[i].descriptorSet, vkContext.device);
-	vkuDescriptorSet_AddBinding(&globalMaterial.materials[i].descriptorSet, 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT);
-	vkuDescriptorSet_AddBinding(&globalMaterial.materials[i].descriptorSet, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT);
-	vkuAssembleDescriptorSetLayout(&globalMaterial.materials[i].descriptorSet);
-
 	globalMaterial.numMaterials++;
 
 	return true;
@@ -236,20 +231,51 @@ bool AddGlobalMaterial(uint32_t tex0, uint32_t tex1)
 
 bool BuildGlobalMaterialDescriptors(void)
 {
-	for(uint32_t i=0;i<globalMaterial.numMaterials;i++)
+	VkDescriptorImageInfo info[2][MAX_GLOBAL_MATERIALS];
+
+	for(uint32_t i=0;i<MAX_GLOBAL_MATERIALS;i++)
 	{
-		VkuImage_t *tex0=&AssetManager_GetAsset(assets, globalMaterial.materials[i].textureIDs[0])->image;
-		VkuImage_t *tex1=&AssetManager_GetAsset(assets, globalMaterial.materials[i].textureIDs[1])->image;
+		const uint32_t m=i<globalMaterial.numMaterials?i:0;
 
-		if(!vkuDescriptorSet_UpdateBindingImageInfo(&globalMaterial.materials[i].descriptorSet, 0, tex0->sampler, tex0->imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL))
-			return false;
-
-		if(!vkuDescriptorSet_UpdateBindingImageInfo(&globalMaterial.materials[i].descriptorSet, 1, tex1->sampler, tex1->imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL))
-			return false;
-
-		if(!vkuAllocateUpdateDescriptorSet(&globalMaterial.materials[i].descriptorSet, persistentPool))
-			return false;
+		for(uint32_t t=0;t<2;t++)
+		{
+			const VkuImage_t *image=&AssetManager_GetAsset(assets, globalMaterial.materials[m].textureIDs[t])->image;
+			info[t][i]=(VkDescriptorImageInfo){ image->sampler, image->imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+		}
 	}
+
+	VkDescriptorSetAllocateInfo AllocateInfo=
+	{
+		.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+		.descriptorPool=persistentPool,
+		.descriptorSetCount=1,
+		.pSetLayouts=&globalMaterial.layout,
+	};
+
+	if(vkAllocateDescriptorSets(vkContext.device, &AllocateInfo, &globalMaterial.descriptorSet)!=VK_SUCCESS)
+		return false;
+
+	VkWriteDescriptorSet writeDescriptorSet[2]=
+	{
+		{
+			.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+			.dstSet=globalMaterial.descriptorSet,
+			.dstBinding=0,
+			.descriptorCount=MAX_GLOBAL_MATERIALS,
+			.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+			.pImageInfo=info[0],
+		},
+		{
+			.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+			.dstSet=globalMaterial.descriptorSet,
+			.dstBinding=1,
+			.descriptorCount=MAX_GLOBAL_MATERIALS,
+			.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+			.pImageInfo=info[1],
+		},
+	};
+
+	vkUpdateDescriptorSets(vkContext.device, 2, writeDescriptorSet, 0, NULL);
 
 	return true;
 }
@@ -317,6 +343,29 @@ bool AssetManagerLoad(AssetManager_t *assets, uint32_t numAssets)
 
 	BuildGlobalMeshPool();
 
+	VkDescriptorSetLayoutBinding bindings[2]=
+	{
+		(VkDescriptorSetLayoutBinding)
+		{
+			.binding=0,
+			.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount=MAX_GLOBAL_MATERIALS,
+			.stageFlags=VK_SHADER_STAGE_FRAGMENT_BIT
+		},
+		(VkDescriptorSetLayoutBinding)
+		{
+			.binding=1,
+			.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount=MAX_GLOBAL_MATERIALS,
+			.stageFlags=VK_SHADER_STAGE_FRAGMENT_BIT
+		},
+	};
+
+	vkCreateDescriptorSetLayout(vkContext.device, &(VkDescriptorSetLayoutCreateInfo)
+	{
+		.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+		.bindingCount=2,
+		.pBindings=bindings
+	}, NULL, &globalMaterial.layout);
+
 	return true;
 }
 
@@ -364,6 +413,5 @@ void AssetManagerDestroy(AssetManager_t *assets, uint32_t numAssets)
 	vkuDestroyBuffer(&vkContext, &globalMesh.vertices);
 	vkuDestroyBuffer(&vkContext, &globalMesh.indices);
 
-	for(uint32_t i=0;i<globalMaterial.numMaterials;i++)
-		vkDestroyDescriptorSetLayout(vkContext.device, globalMaterial.materials[i].descriptorSet.layouts[0], NULL);
+	vkDestroyDescriptorSetLayout(vkContext.device, globalMaterial.layout, NULL);
 }

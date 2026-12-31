@@ -70,6 +70,7 @@ typedef struct
 	VkBool32 getPhysicalDeviceProperties2Extension;
 	VkBool32 depthStencilResolveExtension;
 	VkBool32 createRenderPass2Extension;
+	VkBool32 descriptorIndexingExtension;
 
 	VkPhysicalDeviceProperties2 deviceProperties;
 	VkPhysicalDeviceMaintenance3Properties deviceProperties2;
