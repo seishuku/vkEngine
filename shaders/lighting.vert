@@ -14,7 +14,7 @@ layout (location=11) in uint iPaletteOffset;
 #define NUM_CASCADES 4
 #define NO_PALETTE 0xFFFFFFFFu
 
-layout (binding=3) uniform ubo
+layout (set=0, binding=0) uniform ubo
 {
 	mat4 HMD;
 	mat4 projection;
@@ -25,7 +25,7 @@ layout (binding=3) uniform ubo
 	float cascadeSplits[NUM_CASCADES+1];
 };
 
-layout (binding=5) readonly buffer palette
+layout (set=0, binding=2) readonly buffer palette
 {
 	mat4 skin[];
 };

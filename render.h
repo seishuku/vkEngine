@@ -17,6 +17,8 @@ extern VkFramebuffer framebuffer[2];
 
 extern PerFrame_t perFrame[FRAMES_IN_FLIGHT];
 
+extern VkDescriptorPool persistentPool;
+
 #define NUM_THREADS 2
 
 typedef struct
@@ -38,6 +40,9 @@ matrix CubeTransform(const RigidBody_t *body);
 matrix SphereTransform(const RigidBody_t *body);
 matrix AsteroidTransform(const RigidBody_t *body);
 matrix FighterTransform(const RigidBody_t *body);
+
+void BuildCommonDescriptorLayout(uint32_t index, uint32_t eye);
+void UpdateAndAllocateCommonDescriptor(uint32_t index, uint32_t eye);
 
 bool RenderCreateFramebuffers(uint32_t eye);
 void RenderDestroyFramebuffers(void);

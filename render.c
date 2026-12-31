@@ -18,6 +18,8 @@
 
 #include "assembly.h"
 
+VkDescriptorPool persistentPool;
+
 // Vulkan swapchain helper struct
 VkuSwapchain_t swapchain;
 
@@ -50,8 +52,36 @@ static void CreateDescriptorPool(VkDescriptorPool *descriptorPool)
 	}, VK_NULL_HANDLE, descriptorPool);
 }
 
+void BuildCommonDescriptorLayout(uint32_t index, uint32_t eye)
+{
+	vkuInitDescriptorSet(&perFrame[index].commonSet[eye], vkContext.device);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 5, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&perFrame[index].commonSet[eye], 6, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuAssembleDescriptorSetLayout(&perFrame[index].commonSet[eye]);
+}
+
+void UpdateAndAllocateCommonDescriptor(uint32_t index, uint32_t eye)
+{
+	vkuDescriptorSet_UpdateBindingBufferInfo(&perFrame[index].commonSet[eye], 0, perFrame[index].mainUBOBuffer[eye].buffer, 0, VK_WHOLE_SIZE);
+	vkuDescriptorSet_UpdateBindingBufferInfo(&perFrame[index].commonSet[eye], 1, perFrame[index].skyboxUBOBuffer[eye].buffer, 0, VK_WHOLE_SIZE);
+	vkuDescriptorSet_UpdateBindingBufferInfo(&perFrame[index].commonSet[eye], 2, animationSystem.perFrame[index].paletteBuffer.buffer, 0, VK_WHOLE_SIZE);
+	vkuDescriptorSet_UpdateBindingBufferInfo(&perFrame[index].commonSet[eye], 3, lights.buffer[index].buffer, 0, VK_WHOLE_SIZE);
+	vkuDescriptorSet_UpdateBindingBufferInfo(&perFrame[index].commonSet[eye], 4, lights.shadowBuffer[index].buffer, 0, VK_WHOLE_SIZE);
+	vkuDescriptorSet_UpdateBindingImageInfo(&perFrame[index].commonSet[eye],  5, lights.shadowDepth.sampler, lights.shadowDepth.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+	vkuDescriptorSet_UpdateBindingImageInfo(&perFrame[index].commonSet[eye],  6, shadowDepth.sampler, shadowDepth.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+	vkuAllocateUpdateDescriptorSet(&perFrame[index].commonSet[eye], persistentPool);
+}
+
 void RenderCreateFrameResources(void)
 {
+	CreateDescriptorPool(&persistentPool);
+
 	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
 	{
 		vkCreateFence(vkContext.device, &(VkFenceCreateInfo)
@@ -88,6 +118,9 @@ void RenderCreateFrameResources(void)
 			.level=VK_COMMAND_BUFFER_LEVEL_SECONDARY,
 			.commandBufferCount=2,
 		}, perFrame[i].secCommandBuffer);
+
+		for(uint32_t j=0;j<(config.isVR?2:1);j++)
+			UpdateAndAllocateCommonDescriptor(i, j);
 	}
 }
 
@@ -95,11 +128,16 @@ void RenderDestroyFrameResources(void)
 {
 	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
 	{
+		for(uint32_t j=0;j<(config.isVR?2:1);j++)
+			vkDestroyDescriptorSetLayout(vkContext.device, perFrame[i].commonSet[j].layouts[perFrame[i].commonSet[j].ownLayout], NULL);
+
 		vkDestroyFence(vkContext.device, perFrame[i].frameFence, VK_NULL_HANDLE);
 		vkDestroySemaphore(vkContext.device, perFrame[i].completeSemaphore, VK_NULL_HANDLE);
 		vkDestroyDescriptorPool(vkContext.device, perFrame[i].descriptorPool, VK_NULL_HANDLE);
 		vkDestroyCommandPool(vkContext.device, perFrame[i].commandPool, VK_NULL_HANDLE);
 	}
+
+	vkDestroyDescriptorPool(vkContext.device, persistentPool, NULL);
 }
 
 matrix CubeTransform(const RigidBody_t *body)

@@ -159,7 +159,7 @@ bool CreateLightingPipeline(void)
 
 	PipelineOverrideRasterizationSamples(config.MSAA);
 
-	if(!CreatePipeline(&vkContext, &mainPipeline, renderPass, "assets/pipelines/lighting.pipeline"))
+	if(!CreatePipeline(&vkContext, &mainPipeline, renderPass, "assets/pipelines/lighting.pipeline", 1, &perFrame[0].commonSet[0].layouts[0]))
 		return false;
 
 	PipelineOverrideRasterizationSamples(VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM);
@@ -185,6 +185,8 @@ void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList,
 	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
 	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
 
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 0, 1, &perFrame[index].commonSet[eye].descriptorSet, 0, VK_NULL_HANDLE);
+
 	for(uint32_t b=0;b<entityList->culledBatchCount;b++)
 	{
 		const EntityBatch_t *batch=&entityList->culledBatches[b];
@@ -196,16 +198,8 @@ void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList,
 
 		vkuDescriptorSet_UpdateBindingImageInfo(&mainPipeline.descriptorSet, 0, AssetManager_GetAsset(assets, batch->textureIDs[0])->image.sampler, AssetManager_GetAsset(assets, batch->textureIDs[0])->image.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 		vkuDescriptorSet_UpdateBindingImageInfo(&mainPipeline.descriptorSet, 1, AssetManager_GetAsset(assets, batch->textureIDs[1])->image.sampler, AssetManager_GetAsset(assets, batch->textureIDs[1])->image.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-		vkuDescriptorSet_UpdateBindingImageInfo(&mainPipeline.descriptorSet, 2, shadowDepth.sampler, shadowDepth.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-		vkuDescriptorSet_UpdateBindingBufferInfo(&mainPipeline.descriptorSet, 3, perFrame[index].mainUBOBuffer[eye].buffer, 0, VK_WHOLE_SIZE);
-		vkuDescriptorSet_UpdateBindingBufferInfo(&mainPipeline.descriptorSet, 4, perFrame[index].skyboxUBOBuffer[eye].buffer, 0, VK_WHOLE_SIZE);
-		vkuDescriptorSet_UpdateBindingBufferInfo(&mainPipeline.descriptorSet, 5, animationSystem.perFrame[index].paletteBuffer.buffer, 0, VK_WHOLE_SIZE);
-		vkuDescriptorSet_UpdateBindingBufferInfo(&mainPipeline.descriptorSet, 6, lights.buffer[index].buffer, 0, VK_WHOLE_SIZE);
-		vkuDescriptorSet_UpdateBindingBufferInfo(&mainPipeline.descriptorSet, 7, lights.shadowBuffer[index].buffer, 0, VK_WHOLE_SIZE);
-		vkuDescriptorSet_UpdateBindingImageInfo(&mainPipeline.descriptorSet, 8, lights.shadowDepth.sampler, lights.shadowDepth.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 		vkuAllocateUpdateDescriptorSet(&mainPipeline.descriptorSet, descriptorPool);
-
-		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 0, 1, &mainPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
+		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 1, 1, &mainPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
 
 		// Offset the instance buffer binding to the start of this batch
 		VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;

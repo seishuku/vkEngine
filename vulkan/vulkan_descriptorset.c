@@ -7,6 +7,17 @@
 #include "../system/system.h"
 #include "vulkan.h"
 
+// Add additional layouts to the descriptor set, up to 3 in addition to this set's own
+VkBool32 vkuDescriptorSet_AddLayout(VkuDescriptorSet_t *descriptorSet, const VkDescriptorSetLayout layout)
+{
+	if(!descriptorSet||descriptorSet->numLayouts>=VKU_MAX_DESCRIPTORSET_ADDITIONAL_LAYOUTS||layout==VK_NULL_HANDLE)
+		return VK_FALSE;
+
+	descriptorSet->layouts[descriptorSet->numLayouts++]=layout;
+
+	return VK_TRUE;
+}
+
 // Add a binding to the descriptor set layout
 VkBool32 vkuDescriptorSet_AddBinding(VkuDescriptorSet_t *descriptorSet, uint32_t binding, VkDescriptorType type, VkShaderStageFlags stage)
 {
@@ -78,7 +89,10 @@ VkBool32 vkuInitDescriptorSet(VkuDescriptorSet_t *descriptorSet, VkDevice device
 
 	descriptorSet->device=device;
 
+	descriptorSet->numLayouts=0;
 	descriptorSet->numBindings=0;
+
+	descriptorSet->ownLayout=UINT32_MAX;
 
 	memset(descriptorSet->bindings, 0, sizeof(VkDescriptorSetLayout)*VKU_MAX_DESCRIPTORSET_BINDINGS);
 	memset(descriptorSet->writeDescriptorSet, 0, sizeof(VkWriteDescriptorSet)*VKU_MAX_DESCRIPTORSET_BINDINGS);
@@ -101,8 +115,10 @@ VkBool32 vkuAssembleDescriptorSetLayout(VkuDescriptorSet_t *descriptorSet)
 		.pBindings=descriptorSet->bindings,
 	};
 
-	if(vkCreateDescriptorSetLayout(descriptorSet->device, &LayoutCreateInfo, NULL, &descriptorSet->descriptorSetLayout)!=VK_SUCCESS)
+	if(vkCreateDescriptorSetLayout(descriptorSet->device, &LayoutCreateInfo, NULL, &descriptorSet->layouts[descriptorSet->numLayouts])!=VK_SUCCESS)
 		return VK_FALSE;
+
+	descriptorSet->ownLayout=descriptorSet->numLayouts++;
 
 	return VK_TRUE;
 }
@@ -114,7 +130,7 @@ VkBool32 vkuAllocateUpdateDescriptorSet(VkuDescriptorSet_t *descriptorSet, VkDes
 		.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
 		.descriptorPool=descriptorPool,
 		.descriptorSetCount=1,
-		.pSetLayouts=&descriptorSet->descriptorSetLayout,
+		.pSetLayouts=&descriptorSet->layouts[descriptorSet->ownLayout],
 	};
 
 	VkResult result;

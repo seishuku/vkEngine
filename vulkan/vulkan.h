@@ -37,6 +37,7 @@ extern PFN_vkCmdPushDescriptorSetKHR _vkCmdPushDescriptorSetKHR;
 #define VKU_MAX_PIPELINE_VERTEX_ATTRIBUTES 16
 #define VKU_MAX_PIPELINE_SHADER_STAGES 4
 
+#define VKU_MAX_DESCRIPTORSET_ADDITIONAL_LAYOUTS 3
 #define VKU_MAX_DESCRIPTORSET_BINDINGS 16
 
 #define VKU_MAX_FRAME_COUNT 8
@@ -188,7 +189,8 @@ typedef struct
 {
 	VkDevice device;
 
-	VkDescriptorSetLayout descriptorSetLayout;
+	uint32_t numLayouts, ownLayout;
+	VkDescriptorSetLayout layouts[VKU_MAX_DESCRIPTORSET_ADDITIONAL_LAYOUTS+1];
 	VkDescriptorSet descriptorSet;
 
 	uint32_t numBindings;
@@ -277,6 +279,7 @@ VkBool32 vkuInitPipeline(VkuPipeline_t *pipeline, VkDevice device, VkPipelineCac
 VkBool32 vkuAssemblePipeline(VkuPipeline_t *pipeline, void *pNext);
 VkBool32 vkuAssembleComputePipeline(VkuPipeline_t *pipeline, void *pNext);
 
+VkBool32 vkuDescriptorSet_AddLayout(VkuDescriptorSet_t *descriptorSet, VkDescriptorSetLayout layout);
 VkBool32 vkuDescriptorSet_AddBinding(VkuDescriptorSet_t *descriptorSet, uint32_t binding, VkDescriptorType type, VkShaderStageFlags stage);
 VkBool32 vkuDescriptorSet_UpdateBindingImageInfo(VkuDescriptorSet_t *descriptorSet, uint32_t binding, VkSampler sampler, VkImageView imageView, VkImageLayout imageLayout);
 VkBool32 vkuDescriptorSet_UpdateBindingBufferInfo(VkuDescriptorSet_t *descriptorSet, uint32_t binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range);

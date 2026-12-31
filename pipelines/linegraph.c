@@ -13,7 +13,7 @@ static Pipeline_t lineGraphPipeline;
 
 bool CreateLineGraphPipeline(VkRenderPass renderPass)
 {
-	if(!CreatePipeline(&vkContext, &lineGraphPipeline, renderPass, "assets/pipelines/linegraph.pipeline"))
+	if(!CreatePipeline(&vkContext, &lineGraphPipeline, renderPass, "assets/pipelines/linegraph.pipeline", 0, NULL))
 		return false;
 
 	return true;

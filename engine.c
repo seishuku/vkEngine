@@ -1725,6 +1725,12 @@ bool Init(void)
 	if(!AssetManagerLoad(assets, NUM_ASSETS))
 		return false;
 
+	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
+	{
+		for(uint32_t j=0;j<(config.isVR?2:1);j++)
+			BuildCommonDescriptorLayout(i, j);
+	}
+
 	InitNebulaVolume();
 	LoadingScreenAdvance(&loadingScreen);
 
@@ -2099,34 +2105,8 @@ void Destroy(void)
 	vkDestroyRenderPass(vkContext.device, renderPass, VK_NULL_HANDLE);
 
 	// swapchain, framebuffer, and depth buffer destruction
-	vkuDestroyImageBuffer(&vkContext, &colorImage[0]);
-	vkuDestroyImageBuffer(&vkContext, &colorResolve[0]);
-	vkuDestroyImageBuffer(&vkContext, &depthImage[0]);
-
-	vkDestroyFramebuffer(vkContext.device, framebuffer[0], VK_NULL_HANDLE);
-
-	if(config.isVR)
-	{
-		vkuDestroyImageBuffer(&vkContext, &colorImage[1]);
-		vkuDestroyImageBuffer(&vkContext, &colorResolve[1]);
-		vkuDestroyImageBuffer(&vkContext, &depthImage[1]);
-
-		vkDestroyFramebuffer(vkContext.device, framebuffer[1], VK_NULL_HANDLE);
-	}
-
-	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
-	{
-		// Destroy sync objects
-		vkDestroyFence(vkContext.device, perFrame[i].frameFence, VK_NULL_HANDLE);
-
-		vkDestroySemaphore(vkContext.device, perFrame[i].completeSemaphore, VK_NULL_HANDLE);
-
-		// Destroy main thread descriptor pools
-		vkDestroyDescriptorPool(vkContext.device, perFrame[i].descriptorPool, VK_NULL_HANDLE);
-
-		// Destroy command pools
-		vkDestroyCommandPool(vkContext.device, perFrame[i].commandPool, VK_NULL_HANDLE);
-	}
+	RenderDestroyFramebuffers();
+	RenderDestroyFrameResources();
 
 	vkuDestroySwapchain(&vkContext, &swapchain);
 	//////////

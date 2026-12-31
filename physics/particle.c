@@ -280,7 +280,7 @@ bool ParticleSystem_Init(ParticleSystem_t *system)
 
 	PipelineOverrideRasterizationSamples(config.MSAA);
 
-	if(!CreatePipeline(&vkContext, &particlePipeline, renderPass, "assets/pipelines/particle.pipeline"))
+	if(!CreatePipeline(&vkContext, &particlePipeline, renderPass, "assets/pipelines/particle.pipeline", 0, NULL))
 		return false;
 
 	PipelineOverrideRasterizationSamples(VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM);

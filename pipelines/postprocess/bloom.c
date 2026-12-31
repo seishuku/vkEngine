@@ -86,10 +86,10 @@ static bool Bloom_Create(PostProcessEffect_t *self)
 	}, 0, &bloom->renderPass)!=VK_SUCCESS)
 		return false;
 
-	if(!CreatePipeline(&vkContext, &bloom->thresholdPipeline, bloom->renderPass, "assets/pipelines/threshold.pipeline"))
+	if(!CreatePipeline(&vkContext, &bloom->thresholdPipeline, bloom->renderPass, "assets/pipelines/threshold.pipeline", 0, NULL))
 		return false;
 
-	if(!CreatePipeline(&vkContext, &bloom->gaussianPipeline, bloom->renderPass, "assets/pipelines/gaussian.pipeline"))
+	if(!CreatePipeline(&vkContext, &bloom->gaussianPipeline, bloom->renderPass, "assets/pipelines/gaussian.pipeline", 0, NULL))
 		return false;
 
 	return true;

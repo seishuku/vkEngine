@@ -258,7 +258,7 @@ bool CreateShadowPipeline(void)
 		}
 	}, 0, &shadowRenderPass);
 
-	if(!CreatePipeline(&vkContext, &shadowPipeline, shadowRenderPass, "assets/pipelines/shadow.pipeline"))
+	if(!CreatePipeline(&vkContext, &shadowPipeline, shadowRenderPass, "assets/pipelines/shadow.pipeline", 0, NULL))
 		return false;
 
 	CalculateCascadeSplits(0.01, 3000.0f, NUM_CASCADES, 0.9f, cascadeSplits);

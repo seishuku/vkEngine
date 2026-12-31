@@ -439,7 +439,7 @@ static bool CreateShadowMaps(Lights_t *lights, uint32_t numShadows, uint32_t sha
 		}, 0, &lights->shadowFrameBuffer[i]);
 	}
 
-	return CreatePipeline(&vkContext, &lights->shadowPipeline, lights->shadowRenderPass, "assets/pipelines/shadow.pipeline");
+	return CreatePipeline(&vkContext, &lights->shadowPipeline, lights->shadowRenderPass, "assets/pipelines/shadow.pipeline", 0, NULL);
 }
 
 bool Lights_Init(Lights_t *lights, uint32_t numShadows, uint32_t shadowSize)

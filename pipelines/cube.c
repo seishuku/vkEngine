@@ -14,7 +14,7 @@ bool CreateCubePipeline(void)
 {
 	PipelineOverrideRasterizationSamples(config.MSAA);
 
-	if(!CreatePipeline(&vkContext, &cubePipeline, renderPass, "assets/pipelines/cube.pipeline"))
+	if(!CreatePipeline(&vkContext, &cubePipeline, renderPass, "assets/pipelines/cube.pipeline", 0, NULL))
 		return false;
 
 	PipelineOverrideRasterizationSamples(VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM);

@@ -88,7 +88,7 @@ static bool SummedArea_Create(PostProcessEffect_t *self)
 	}, VK_NULL_HANDLE, &data->renderPass)!=VK_SUCCESS)
 		return false;
 
-	if(!CreatePipeline(&vkContext, &data->pipeline, data->renderPass, "assets/pipelines/summed_area.pipeline"))
+	if(!CreatePipeline(&vkContext, &data->pipeline, data->renderPass, "assets/pipelines/summed_area.pipeline", 0, NULL))
 		return false;
 
 	return true;

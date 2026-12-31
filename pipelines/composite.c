@@ -137,7 +137,7 @@ bool CreateCompositePipeline(void)
 		},
 	}, 0, &compositeRenderPass);
 
-	if(!CreatePipeline(&vkContext, &compositePipeline, compositeRenderPass, "assets/pipelines/composite.pipeline"))
+	if(!CreatePipeline(&vkContext, &compositePipeline, compositeRenderPass, "assets/pipelines/composite.pipeline", 0, NULL))
 		return false;
 
 	// Post-process chain runs in the order they are added.

@@ -44,6 +44,8 @@ typedef struct
 	// Descriptor pool
 	VkDescriptorPool descriptorPool;
 
+	VkuDescriptorSet_t commonSet[2];
+
 	// Command buffer
 	VkCommandPool commandPool;
 	VkCommandBuffer commandBuffer;

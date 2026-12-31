@@ -14,7 +14,7 @@ typedef struct
 } Pipeline_t;
 
 void PipelineOverrideRasterizationSamples(const VkSampleCountFlags rasterizationsamples);
-bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass renderPass, const char *filename);
+bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass renderPass, const char *filename, const uint32_t numAddedLayouts, const VkDescriptorSetLayout *layouts);
 void DestroyPipeline(VkuContext_t *context, Pipeline_t *pipeline);
 
 #endif

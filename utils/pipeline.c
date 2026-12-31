@@ -54,7 +54,7 @@ static const char *keywords[]=
 	"base64",
 };
 
-bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass renderPass, const char *filename)
+bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass renderPass, const char *filename, const uint32_t numAddedLayouts, const VkDescriptorSetLayout *layouts)
 {
 	FILE *stream=NULL;
 
@@ -190,12 +190,6 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 				}
 				else
 					return false;
-			}
-
-			if(!vkuAssembleDescriptorSetLayout(&pipeline->descriptorSet))
-			{
-				DBGPRINTF(DEBUG_ERROR, "Unable to assemble descriptor set layout.\n");
-				return false;
 			}
 		}
 		// Start building up pipeline ("pipeline { }")
@@ -1890,11 +1884,26 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 
 	Zone_Free(zone, buffer);
 
+	for(uint32_t i=0;i<numAddedLayouts;i++)
+	{
+		if(!vkuDescriptorSet_AddLayout(&pipeline->descriptorSet, layouts[i]))
+		{
+			DBGPRINTF(DEBUG_ERROR, "Failed to add additional descriptor set layout.\n");
+			return false;
+		}
+	}
+
+	if(pipeline->descriptorSet.device&&!vkuAssembleDescriptorSetLayout(&pipeline->descriptorSet))
+	{
+		DBGPRINTF(DEBUG_ERROR, "Unable to assemble descriptor set layout.\n");
+		return false;
+	}
+
 	if(vkCreatePipelineLayout(context->device, &(VkPipelineLayoutCreateInfo)
 	{
 		.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-		.setLayoutCount=pipeline->descriptorSet.descriptorSetLayout?1u:0u,
-		.pSetLayouts=&pipeline->descriptorSet.descriptorSetLayout,
+		.setLayoutCount=pipeline->descriptorSet.numLayouts,
+		.pSetLayouts=pipeline->descriptorSet.layouts,
 		.pushConstantRangeCount=pipeline->pushConstant.size?1u:0u,
 		.pPushConstantRanges=&pipeline->pushConstant,
 	}, 0, &pipeline->pipelineLayout)!=VK_SUCCESS)
@@ -1933,8 +1942,8 @@ bool CreatePipeline(VkuContext_t *context, Pipeline_t *pipeline, VkRenderPass re
 
 void DestroyPipeline(VkuContext_t *context, Pipeline_t *pipeline)
 {
-	if(pipeline->descriptorSet.descriptorSetLayout)
-		vkDestroyDescriptorSetLayout(context->device, pipeline->descriptorSet.descriptorSetLayout, VK_NULL_HANDLE);
+	if(pipeline->descriptorSet.layouts[pipeline->descriptorSet.ownLayout])
+		vkDestroyDescriptorSetLayout(context->device, pipeline->descriptorSet.layouts[pipeline->descriptorSet.ownLayout], VK_NULL_HANDLE);
 
 	vkDestroyPipeline(context->device, pipeline->pipeline.pipeline, VK_NULL_HANDLE);
 	vkDestroyPipelineLayout(context->device, pipeline->pipelineLayout, VK_NULL_HANDLE);

@@ -8,11 +8,10 @@ layout (location=2) in mat3 iTangent;
 layout (location=5) in float iViewDepth;
 layout (location=6) in vec4 iShadow[NUM_CASCADES];
 
-layout (binding=0) uniform sampler2D TexBase;
-layout (binding=1) uniform sampler2D TexNormal;
-layout (binding=2) uniform sampler2DArrayShadow TexShadow;
+layout (set=1, binding=0) uniform sampler2D TexBase;
+layout (set=1, binding=1) uniform sampler2D TexNormal;
 
-layout (binding=3) uniform MainUBO
+layout (set=0, binding=0) uniform MainUBO
 {
 	mat4 HMD;
 	mat4 projection;
@@ -23,7 +22,7 @@ layout (binding=3) uniform MainUBO
 	float cascadeSplits[NUM_CASCADES+1];
 };
 
-layout (binding=4) uniform SkyboxUBO
+layout (set=0, binding=1) uniform SkyboxUBO
 {
 	vec4 uOffset;
 
@@ -62,17 +61,19 @@ struct Light
 	float spotPad;
 };
 
-layout (binding=6) readonly buffer LightBuffer
+layout (set=0, binding=3) readonly buffer LightBuffer
 {
 	uint numLights;
 	Light lights[];
 };
 
-layout (binding=7) readonly buffer LightShadowBuffer
+layout (set=0, binding=4) readonly buffer LightShadowBuffer
 {
 	mat4 lightShadowMatrix[];
 };
-layout (binding=8) uniform sampler2DArrayShadow TexLightShadow;
+layout (set=0, binding=5) uniform sampler2DArrayShadow TexLightShadow;
+
+layout (set=0, binding=6) uniform sampler2DArrayShadow TexShadow;
 
 layout (location=0) out vec4 Output;
 
