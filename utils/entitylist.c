@@ -488,15 +488,7 @@ void EntityList_FrustumCull(EntityList_t *list, const frustum frustum)
 
 			dst->animationID=src->animationID;
 
-			for(uint32_t j=0;j<globalMaterial.numMaterials;j++)
-			{
-				if(globalMaterial.materials[j].textureIDs[0]==src->textureIDs[0]&&
-				   globalMaterial.materials[j].textureIDs[1]==src->textureIDs[1])
-				{
-					dst->materialIndex=j;
-					break;
-				}
-			}
+			dst->materialIndex=src->materialIndex;
 
 			dst->instanceOffset=batchStart;
 			dst->instanceCount=remaining;
