@@ -52,6 +52,8 @@ typedef struct
 
 	uint32_t animationID;
 
+	uint32_t materialIndex;
+
 	uint32_t instanceOffset;
 	uint32_t instanceCount;
 } EntityBatch_t;
@@ -101,7 +103,7 @@ typedef struct
 	} perFrame[VKU_MAX_FRAME_COUNT];
 } EntityList_t;
 
-bool EntityList_Init(EntityList_t *list);
+EntityList_t *EntityList_Init(void);
 void EntityList_Destroy(EntityList_t *list);
 
 uint32_t EntityList_Add(EntityList_t *list, RigidBody_t *body, bool noRender, uint32_t modelID, uint32_t tex0, uint32_t tex1, EntityObjectType_e objectType, EntityTransformFunc transformFunc);

@@ -194,16 +194,13 @@ void DrawLighting(VkCommandBuffer commandBuffer, const EntityList_t *entityList,
 		if(batch->noRender)
 			continue;
 
-		const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
-
-		vkuDescriptorSet_UpdateBindingImageInfo(&mainPipeline.descriptorSet, 0, AssetManager_GetAsset(assets, batch->textureIDs[0])->image.sampler, AssetManager_GetAsset(assets, batch->textureIDs[0])->image.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-		vkuDescriptorSet_UpdateBindingImageInfo(&mainPipeline.descriptorSet, 1, AssetManager_GetAsset(assets, batch->textureIDs[1])->image.sampler, AssetManager_GetAsset(assets, batch->textureIDs[1])->image.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-		vkuAllocateUpdateDescriptorSet(&mainPipeline.descriptorSet, descriptorPool);
-		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 1, 1, &mainPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
+		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mainPipeline.pipelineLayout, 1, 1, &globalMaterial.materials[batch->materialIndex].descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
 
 		// Offset the instance buffer binding to the start of this batch
 		VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;
 		vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[index].culledInstanceBuffer.buffer, &instanceOffset);
+
+		const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
 
 		for(uint32_t m=0;m<model->numMesh;m++)
 			vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, model->mesh[m].firstIndex, model->baseVertex, 0);

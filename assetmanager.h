@@ -99,4 +99,21 @@ typedef struct
 
 extern GlobalMesh_t globalMesh;
 
+#define MAX_GLOBAL_MATERIALS 128
+
+typedef struct
+{
+	uint32_t numMaterials;
+	struct
+	{
+		uint32_t textureIDs[2];
+		VkuDescriptorSet_t descriptorSet;
+	} materials[MAX_GLOBAL_MATERIALS];
+} GlobalMaterial_t;
+
+extern GlobalMaterial_t globalMaterial;
+
+bool AddGlobalMaterial(uint32_t tex0, uint32_t tex1);
+bool BuildGlobalMaterialDescriptors(void);
+
 #endif

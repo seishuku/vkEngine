@@ -143,7 +143,7 @@ void AddAsteroid(vec3 position, vec3 velocity, float radius, uint32_t variant)
 	asteroidModels[numAsteroids].tex1ID=TEXTURE_ASTEROID1+(2*variant+1);
  
 	asteroids[numAsteroids]=asteroid;
-	asteroidModels[numAsteroids].entityID=EntityList_Add(&entityList, &asteroids[numAsteroids], false, asteroidModels[numAsteroids].modelID, asteroidModels[numAsteroids].tex0ID, asteroidModels[numAsteroids].tex1ID, ENTITYOBJECTTYPE_FIELD, AsteroidTransform);
+	asteroidModels[numAsteroids].entityID=EntityList_Add(entityList, &asteroids[numAsteroids], false, asteroidModels[numAsteroids].modelID, asteroidModels[numAsteroids].tex0ID, asteroidModels[numAsteroids].tex1ID, ENTITYOBJECTTYPE_FIELD, AsteroidTransform);
 	numAsteroids++;
 }
 
@@ -162,7 +162,7 @@ void SplitAsteroid(uint32_t index, ContactPoint_t contact, float impactSpeed)
 	numAsteroids--;
 	asteroids[index]=asteroids[numAsteroids];
 
-	EntityList_Remove(&entityList, asteroidModels[index].entityID);
+	EntityList_Remove(entityList, asteroidModels[index].entityID);
  
 	// Asteroid too small
 	if(hostRadius*0.5f<MIN_SPLIT_RADIUS)

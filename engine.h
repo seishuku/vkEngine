@@ -51,7 +51,7 @@ extern int32_t enemyView;
 
 extern BVH_t bvh;
 
-extern EntityList_t entityList;
+extern EntityList_t *entityList;
 
 extern AnimationSystem_t animationSystem;
 

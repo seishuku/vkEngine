@@ -88,7 +88,7 @@ uint32_t lightTest1=UINT32_MAX;
 uint32_t lightTest2=UINT32_MAX;
 uint32_t lightBall=UINT32_MAX;
 
-EntityList_t entityList;
+EntityList_t *entityList;
 
 AnimationSystem_t animationSystem;
 
@@ -275,9 +275,9 @@ static const RigidBody_t *GetTrackedAcousticSourceBody(const RigidBody_t *source
 	if(sourceBody==NULL)
 		return NULL;
 
-	for(uint32_t i=0;i<entityList.entityCount;i++)
+	for(uint32_t i=0;i<entityList->entityCount;i++)
 	{
-		if(entityList.entities[i].body==sourceBody&&!entityList.entities[i].remove)
+		if(entityList->entities[i].body==sourceBody&&!entityList->entities[i].remove)
 			return sourceBody;
 	}
 
@@ -320,7 +320,7 @@ static void UpdateTrackedAcousticSamples(const vec3 listener)
 			continue;
 
 		AudioAcousticResponse_t response;
-		Audio_UpdateSampleAcoustic(tracked->handle, tracked->source, listener, &bvh, &entityList, sourceBody, GetAcousticListenerBody(), &response);
+		Audio_UpdateSampleAcoustic(tracked->handle, tracked->source, listener, &bvh, entityList, sourceBody, GetAcousticListenerBody(), &response);
 
 		tracked->lastSource=tracked->source;
 		tracked->lastListener=listener;
@@ -332,7 +332,7 @@ static void PlayAcousticSample(Sample_t *sample, const vec3 source, const RigidB
 {
 	AudioAcousticResponse_t response;
 	const vec3 listener=camera.body.position;
-	const AudioAcousticHandle_t handle=Audio_PlaySampleAcousticTracked(sample, false, 1.0f, source, listener, &bvh, &entityList, sourceBody, GetAcousticListenerBody(), &response);
+	const AudioAcousticHandle_t handle=Audio_PlaySampleAcousticTracked(sample, false, 1.0f, source, listener, &bvh, entityList, sourceBody, GetAcousticListenerBody(), &response);
 
 	if(handle.channel==UINT32_MAX)
 		return;
@@ -366,7 +366,7 @@ static bool CharacterHeadroom(const RigidBody_t *volume, void *userData)
 	const float extent=volume->radiusHeight.x+volume->radiusHeight.y;
 	HeadroomQuery_t query={ volume, false };
 
-	BVH_QueryAABB(&bvh, &entityList, (aabb) { Vec3_Subs(volume->position, extent), Vec3_Adds(volume->position, extent) }, HeadroomCallback, &query);
+	BVH_QueryAABB(&bvh, entityList, (aabb) { Vec3_Subs(volume->position, extent), Vec3_Adds(volume->position, extent) }, HeadroomCallback, &query);
 
 	return !query.blocked;
 }
@@ -406,7 +406,7 @@ static bool CharacterFootTarget(IK_t *ik, uint32_t chain, const vec3 chainTip, I
 
 	BVHRayHit_t hit;
 
-	if(!BVH_Raycast(&bvh, &entityList, origin, Vec3_Muls(up, -1.0f), reach, body, &hit))
+	if(!BVH_Raycast(&bvh, entityList, origin, Vec3_Muls(up, -1.0f), reach, body, &hit))
 		return false;
 
 	// How much higher or lower than flat the ground is under this foot, in model units
@@ -506,7 +506,7 @@ void GenerateWorld(void)
 	GenSkybox();
 	GenNebulaVolume();
 
-	EntityList_Clear(&entityList);
+	EntityList_Clear(entityList);
 	playerID=UINT32_MAX;
 	Animation_Clear(&animationSystem);
 
@@ -528,8 +528,8 @@ void GenerateWorld(void)
 		Character_Init(&character, spawn, Vec3(0.0f, 1.0f, 0.0f), Vec3(0.0f, 0.0f, -1.0f), height);
 		character.headroomFunc=CharacterHeadroom;
 
-		characterEntityID=EntityList_Add(&entityList, &character.body, false, MODEL_TEST, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_PLAYER, CharacterTransform);
-		characterAnimID=EntityList_AddAnimator(&entityList, characterEntityID);
+		characterEntityID=EntityList_Add(entityList, &character.body, false, MODEL_TEST, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_PLAYER, CharacterTransform);
+		characterAnimID=EntityList_AddAnimator(entityList, characterEntityID);
 
 		Animator_t *animator=Animation_Get(&animationSystem, characterAnimID);
 
@@ -546,24 +546,24 @@ void GenerateWorld(void)
 	if(!isConnected)
 	{
 		for(uint32_t i=0;i<numAsteroids;i++)
-			asteroidModels[i].entityID=EntityList_Add(&entityList, &asteroids[i], false, asteroidModels[i].modelID, asteroidModels[i].tex0ID, asteroidModels[i].tex1ID, ENTITYOBJECTTYPE_FIELD, AsteroidTransform);
+			asteroidModels[i].entityID=EntityList_Add(entityList, &asteroids[i], false, asteroidModels[i].modelID, asteroidModels[i].tex0ID, asteroidModels[i].tex1ID, ENTITYOBJECTTYPE_FIELD, AsteroidTransform);
 
 		for(uint32_t i=0;i<sizeof(bodies)/sizeof(RigidBody_t);i++)
 		{
 			if(bodies[i].type==RIGIDBODY_OBB)
-				EntityList_Add(&entityList, &bodies[i], false, MODEL_CUBE, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_FIELD, CubeTransform);
+				EntityList_Add(entityList, &bodies[i], false, MODEL_CUBE, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_FIELD, CubeTransform);
 			else if(bodies[i].type==RIGIDBODY_SPHERE)
-				EntityList_Add(&entityList, &bodies[i], false, MODEL_SPHERE, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_FIELD, SphereTransform);
+				EntityList_Add(entityList, &bodies[i], false, MODEL_SPHERE, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_FIELD, SphereTransform);
 			else if(bodies[i].type==RIGIDBODY_CAPSULE)
-				EntityList_Add(&entityList, &bodies[i], true, 0, 0, 0, ENTITYOBJECTTYPE_FIELD, NULL);
+				EntityList_Add(entityList, &bodies[i], true, 0, 0, 0, ENTITYOBJECTTYPE_FIELD, NULL);
 		}
 
 		// for(uint32_t i=0;i<NUM_ENEMY;i++)
-		// 	EntityList_Add(&entityList, &enemy[i].body, false, MODEL_FIGHTER, TEXTURE_FIGHTER1+(2*fighterTexture[i]+0), TEXTURE_FIGHTER1+(2*fighterTexture[i]+1), ENTITYOBJECTTYPE_PLAYER, FighterTransform);
+		// 	EntityList_Add(entityList, &enemy[i].body, false, MODEL_FIGHTER, TEXTURE_FIGHTER1+(2*fighterTexture[i]+0), TEXTURE_FIGHTER1+(2*fighterTexture[i]+1), ENTITYOBJECTTYPE_PLAYER, FighterTransform);
 
-		for(uint32_t i=0;i<entityList.entityCount;i++)
+		for(uint32_t i=0;i<entityList->entityCount;i++)
 		{
-			Entity_t *entity=&entityList.entities[i];
+			Entity_t *entity=&entityList->entities[i];
 			if(entity->body==&bodies[BODY_MAIN_FLOOR_PLATFORM])
 			{
 				entity->isAttractor=true;
@@ -758,7 +758,7 @@ static void UpdatePhysicsEmitters(const float dt, const bool integrateBodies)
 				ParticleSystem_DeleteEmitter(&particleSystem, physicsEmitter->emitterID);
 
 			if(physicsEmitter->entityID!=UINT32_MAX)
-				EntityList_Remove(&entityList, physicsEmitter->entityID);
+				EntityList_Remove(entityList, physicsEmitter->entityID);
 
 			physicsEmitter->emitterID=UINT32_MAX;
 			physicsEmitter->entityID=UINT32_MAX;
@@ -981,21 +981,21 @@ void Thread_Physics(void *arg)
 				PhysicsRecorder_BeginFrame(frameCounter++);
 
 				// Process entity list, run integration step
-				for(uint32_t i=0;i<entityList.entityCount;i++)
+				for(uint32_t i=0;i<entityList->entityCount;i++)
 				{
-					PhysicsRecorder_LogEntity(&entityList.entities[i]);
+					PhysicsRecorder_LogEntity(&entityList->entities[i]);
 
-					PhysicsIntegrate(entityList.entities[i].body, dt);
+					PhysicsIntegrate(entityList->entities[i].body, dt);
 				}
 
 				// Run broadphase collision with BVH
 				memset(manifoldList, 0, sizeof(manifoldList));
 				numManifolds=0;
 
-				EntityList_RecalculateBounds(&entityList);
-				EntityList_Rebuild(&entityList);
+				EntityList_RecalculateBounds(entityList);
+				EntityList_Rebuild(entityList);
 
-				BVH_Build(&bvh, &entityList);
+				BVH_Build(&bvh, entityList);
 				UpdateTrackedAcousticSamples(camera.body.position);
 
 #if 1
@@ -1005,7 +1005,7 @@ void Thread_Physics(void *arg)
 					const float laserRange=10000000000.0f;
 					BVHRayHit_t hit;
 
-					if(BVH_Raycast(&bvh, &entityList, Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius)), camera.forward, laserRange, NULL, &hit)&&hit.distance>0.0f)
+					if(BVH_Raycast(&bvh, entityList, Vec3_Addv(camera.body.position, Vec3_Muls(camera.forward, camera.body.radius)), camera.forward, laserRange, NULL, &hit)&&hit.distance>0.0f)
 					{
 						// Directional impulse
 						const float impulseStrength=2.0f;
@@ -1041,13 +1041,13 @@ void Thread_Physics(void *arg)
 #endif
 
 				// Attractors need to be done after the BVH is built, which means they come after integration is already done. So it's delayed by a frame.
-				for(uint32_t i=0;i<entityList.entityCount;i++)
+				for(uint32_t i=0;i<entityList->entityCount;i++)
 				{
-					if(entityList.entities[i].isAttractor)
-						BVH_QueryAABB(&bvh, &entityList, PadAABB(entityList.entities[i].bounds, entityList.entities[i].influenceRadius), AttractorQuery, &entityList.entities[i]);
+					if(entityList->entities[i].isAttractor)
+						BVH_QueryAABB(&bvh, entityList, PadAABB(entityList->entities[i].bounds, entityList->entities[i].influenceRadius), AttractorQuery, &entityList->entities[i]);
 				}
 
-				BVH_Test(&bvh, &entityList, TestCollision);
+				BVH_Test(&bvh, entityList, TestCollision);
 
 				// From the manifold collection, do narrow phase collision and response
 				for(uint32_t i=0;i<numManifolds;i++)
@@ -1092,8 +1092,8 @@ void Thread_Physics(void *arg)
 			NetEntity_Smooth(&netEntities, &repClient, dt);
 			UpdateNetShots();
 
-			EntityList_RecalculateBounds(&entityList);
-			EntityList_Rebuild(&entityList);
+			EntityList_RecalculateBounds(entityList);
+			EntityList_Rebuild(entityList);
 		}
 
 		// Keep the flight camera and active character body moving when local simulation is paused or networked.
@@ -1230,7 +1230,7 @@ static void UpdateNetShots(void)
 		if(!netShots[i].used)
 			continue;
 
-		const Entity_t *entity=EntityList_FindByID(&entityList, netShots[i].entityID);
+		const Entity_t *entity=EntityList_FindByID(entityList, netShots[i].entityID);
 
 		if(!entity||entity->remove||entity->body!=netShots[i].body)
 		{
@@ -1259,12 +1259,12 @@ static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody
 	{
 		const uint32_t texture=TEXTURE_FIGHTER1+2*(modelID%8);
 
-		return EntityList_Add(&entityList, body, false, MODEL_FIGHTER, texture+0, texture+1, ENTITYOBJECTTYPE_PLAYER, FighterTransform);
+		return EntityList_Add(entityList, body, false, MODEL_FIGHTER, texture+0, texture+1, ENTITYOBJECTTYPE_PLAYER, FighterTransform);
 	}
 
 	if(objectType==ENTITYOBJECTTYPE_PROJECTILE)
 	{
-		const uint32_t entityID=EntityList_Add(&entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
+		const uint32_t entityID=EntityList_Add(entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
 
 		if(entityID!=UINT32_MAX)
 			AddNetShot(entityID, body);
@@ -1281,7 +1281,7 @@ static uint32_t CreateNetEntity(uint32_t objectType, uint32_t modelID, RigidBody
 	if(objectType==ENTITYOBJECTTYPE_FIELD)
 		transform=AsteroidTransform;
 
-	return EntityList_Add(&entityList, body, false, model, tex0ID, tex1ID, (EntityObjectType_e)objectType, transform);
+	return EntityList_Add(entityList, body, false, model, tex0ID, tex1ID, (EntityObjectType_e)objectType, transform);
 }
 
 static void Net_Disconnect(void)
@@ -1332,7 +1332,7 @@ void MainLoop(void)
 				GenerateWorld();
 				lights.lights.size=0;
 
-				netEntities.list=&entityList;
+				netEntities.list=entityList;
 				netEntities.create=CreateNetEntity;
 				netEntities.ownedID=UINT32_MAX;
 				NetRepClient_Init(&repClient, NetEntity_Callbacks(&netEntities));
@@ -1414,7 +1414,7 @@ void MainLoop(void)
 	camera.thirdPerson=UI_GetCheckBoxValue(&UI, thirdPersonID);
 	if(camera.thirdPerson!=oldThirdPerson)
 	{
-		EntityList_SetNoRender(&entityList, playerID, !camera.thirdPerson);
+		EntityList_SetNoRender(entityList, playerID, !camera.thirdPerson);
 		oldThirdPerson=camera.thirdPerson;
 	}
 
@@ -1441,14 +1441,14 @@ void MainLoop(void)
 	//       Seems ok for now, but may change later.
 	matrix mvp=MatrixMult(MatrixMult(perFrame[index].view, perFrame[index].headPose[0]), perFrame[index].projection[0]);
 	frustum cameraFrustum=Frustum_ExtractPlanes(mvp);
-	EntityList_FrustumCull(&entityList, cameraFrustum);
-	EntityList_UpdateInstances(&entityList, index);
+	EntityList_FrustumCull(entityList, cameraFrustum);
+	EntityList_UpdateInstances(entityList, index);
 
 	Lights_UpdateSSBO(&lights, index);
-	Lights_UpdateShadowMaps(&lights, perFrame[index].commandBuffer, &entityList, index, perFrame[index].descriptorPool);
+	Lights_UpdateShadowMaps(&lights, perFrame[index].commandBuffer, entityList, index, perFrame[index].descriptorPool);
 
 	// Update shadow depth map
-	ShadowUpdateMap(perFrame[index].commandBuffer, &entityList, index, perFrame[index].descriptorPool);
+	ShadowUpdateMap(perFrame[index].commandBuffer, entityList, index, perFrame[index].descriptorPool);
 
 	Render(index, 0);
 
@@ -1630,8 +1630,8 @@ void Console_CmdCharacter(Console_t *console, const char *param)
 		Character_Init(&character, spawn, Vec3(0.0f, 1.0f, 0.0f), Vec3(0.0f, 0.0f, -1.0f), height);
 		character.headroomFunc=CharacterHeadroom;
 
-		characterEntityID=EntityList_Add(&entityList, &character.body, true, MODEL_TEST, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_PLAYER, CharacterTransform);
-		characterAnimID=EntityList_AddAnimator(&entityList, characterEntityID);
+		characterEntityID=EntityList_Add(entityList, &character.body, true, MODEL_TEST, TEXTURE_CUBE, TEXTURE_CUBE_NORMAL, ENTITYOBJECTTYPE_PLAYER, CharacterTransform);
+		characterAnimID=EntityList_AddAnimator(entityList, characterEntityID);
 
 		Animator_t *animator=Animation_Get(&animationSystem, characterAnimID);
 
@@ -1640,7 +1640,7 @@ void Console_CmdCharacter(Console_t *console, const char *param)
 
 		if(playerID!=UINT32_MAX)
 		{
-			EntityList_Remove(&entityList, playerID);
+			EntityList_Remove(entityList, playerID);
 			playerID=UINT32_MAX;
 		}
 
@@ -1659,11 +1659,11 @@ void Console_CmdCharacter(Console_t *console, const char *param)
 		character.active=false;
 		CameraSetFlight(&camera);
 
-		EntityList_Remove(&entityList, characterEntityID);
+		EntityList_Remove(entityList, characterEntityID);
 		characterEntityID=UINT32_MAX;
 		characterAnimID=UINT32_MAX;
 
-		playerID=EntityList_Add(&entityList, &camera.body, !camera.thirdPerson, MODEL_FIGHTER, TEXTURE_FIGHTER1+(2*fighterTexture[NUM_ENEMY]+0), TEXTURE_FIGHTER1+(2*fighterTexture[NUM_ENEMY]+1), ENTITYOBJECTTYPE_PLAYER, FighterTransform);
+		playerID=EntityList_Add(entityList, &camera.body, !camera.thirdPerson, MODEL_FIGHTER, TEXTURE_FIGHTER1+(2*fighterTexture[NUM_ENEMY]+0), TEXTURE_FIGHTER1+(2*fighterTexture[NUM_ENEMY]+1), ENTITYOBJECTTYPE_PLAYER, FighterTransform);
 	}
 	else if(strcmp(param, "first")==0||strcmp(param, "third")==0)
 	{
@@ -1676,7 +1676,7 @@ void Console_CmdCharacter(Console_t *console, const char *param)
 		const bool firstPerson=(strcmp(param, "first")==0);
 
 		camera.orbitDistance=firstPerson?0.0f:30.0f;
-		EntityList_SetNoRender(&entityList, characterEntityID, firstPerson);
+		EntityList_SetNoRender(entityList, characterEntityID, firstPerson);
 	}
 	else
 		ConsolePrint(console, "Invalid parameter. Use 'on', 'off', 'first' or 'third'.");
@@ -1718,12 +1718,30 @@ bool Init(void)
 	SFX_Init();
 	Music_Init();
 
-	EntityList_Init(&entityList);
+	entityList=EntityList_Init();
+
+	if(entityList==NULL)
+		return false;
+
 	Animation_Init(&animationSystem);
 
 	// Load assets
 	if(!AssetManagerLoad(assets, NUM_ASSETS))
 		return false;
+
+	AddGlobalMaterial(TEXTURE_ASTEROID1, TEXTURE_ASTEROID1_NORMAL);
+	AddGlobalMaterial(TEXTURE_ASTEROID2, TEXTURE_ASTEROID2_NORMAL);
+	AddGlobalMaterial(TEXTURE_ASTEROID3, TEXTURE_ASTEROID3_NORMAL);
+	AddGlobalMaterial(TEXTURE_ASTEROID4, TEXTURE_ASTEROID4_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER1,  TEXTURE_FIGHTER1_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER2,  TEXTURE_FIGHTER2_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER3,  TEXTURE_FIGHTER3_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER4,  TEXTURE_FIGHTER4_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER5,  TEXTURE_FIGHTER5_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER6,  TEXTURE_FIGHTER6_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER7,  TEXTURE_FIGHTER7_NORMAL);
+	AddGlobalMaterial(TEXTURE_FIGHTER8,  TEXTURE_FIGHTER8_NORMAL);
+	AddGlobalMaterial(TEXTURE_CUBE,      TEXTURE_CUBE_NORMAL);
 
 	for(uint32_t i=0;i<FRAMES_IN_FLIGHT;i++)
 	{
@@ -2007,7 +2025,7 @@ void Destroy(void)
 
 	PhysicsRecorder_Shutdown();
 
-	EntityList_Destroy(&entityList);
+	EntityList_Destroy(entityList);
 	Animation_Destroy(&animationSystem);
 
 	Audio_Destroy();

@@ -24,9 +24,15 @@ static int EntitySortCompare(const void *a, const void *b)
 	return (int)ea->textureIDs[1]-(int)eb->textureIDs[1];
 }
 
-bool EntityList_Init(EntityList_t *list)
+EntityList_t *EntityList_Init(void)
 {
-	memset(list, 0, sizeof(*list));
+	EntityList_t *list=Zone_Calloc(zone, sizeof(*list), 1);
+
+	if(list==NULL)
+	{
+		DBGPRINTF(DEBUG_ERROR, "Failed to allocate memory for entity list.\n");
+		return NULL;
+	}
 
 	for(uint32_t i=0;i<ID_MAX;i++)
 		list->entityIndexByID[i]=UINT32_MAX;
@@ -62,11 +68,11 @@ bool EntityList_Init(EntityList_t *list)
 
 	ID_Init(list->IDPool);
 
-	return true;
+	return list;
 
 fail:
 	EntityList_Destroy(list);
-	return false;
+	return NULL;
 }
 
 void EntityList_Destroy(EntityList_t *list)
@@ -86,6 +92,7 @@ void EntityList_Destroy(EntityList_t *list)
 	Zone_Free(zone, list->batches);
 	Zone_Free(zone, list->culledBatches);
 	memset(list, 0, sizeof(*list));
+	Zone_Free(zone, list);
 }
 
 uint32_t EntityList_Add(EntityList_t *list, RigidBody_t *body, bool noRender, uint32_t modelID, uint32_t tex0, uint32_t tex1, EntityObjectType_e objectType, EntityTransformFunc transformFunc)
@@ -413,11 +420,25 @@ void EntityList_Rebuild(EntityList_t *list)
 			}
 
 			EntityBatch_t *b=&list->batches[list->batchCount++];
+
 			b->noRender=entity->noRender;
+
 			b->modelID=entity->modelID;
 			b->textureIDs[0]=entity->textureIDs[0];
 			b->textureIDs[1]=entity->textureIDs[1];
+
 			b->animationID=entity->animationID;
+
+			for(uint32_t j=0;j<globalMaterial.numMaterials;j++)
+			{
+				if(globalMaterial.materials[j].textureIDs[0]==entity->textureIDs[0]&&
+				   globalMaterial.materials[j].textureIDs[1]==entity->textureIDs[1])
+				{
+					b->materialIndex=j;
+					break;
+				}
+			}
+
 			b->instanceOffset=i;
 			b->instanceCount=0;
 		}
@@ -459,10 +480,24 @@ void EntityList_FrustumCull(EntityList_t *list, const frustum frustum)
 
 			EntityBatch_t *dst=&list->culledBatches[list->culledBatchCount++];
 			dst->noRender=src->noRender;
+
 			dst->modelID=src->modelID;
+
 			dst->textureIDs[0]=src->textureIDs[0];
 			dst->textureIDs[1]=src->textureIDs[1];
+
 			dst->animationID=src->animationID;
+
+			for(uint32_t j=0;j<globalMaterial.numMaterials;j++)
+			{
+				if(globalMaterial.materials[j].textureIDs[0]==src->textureIDs[0]&&
+				   globalMaterial.materials[j].textureIDs[1]==src->textureIDs[1])
+				{
+					dst->materialIndex=j;
+					break;
+				}
+			}
+
 			dst->instanceOffset=batchStart;
 			dst->instanceCount=remaining;
 		}

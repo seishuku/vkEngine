@@ -75,7 +75,7 @@ void FireParticleEmitter(vec3 position, vec3 direction)
 
 	body->velocity=Vec3_Muls(direction, 100.0f);
 
-	uint32_t entityID=EntityList_Add(&entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
+	uint32_t entityID=EntityList_Add(entityList, body, true, 0, 0, 0, ENTITYOBJECTTYPE_PROJECTILE, NULL);
 	if(entityID==UINT32_MAX)
 	{
 		ParticleSystem_DeleteEmitter(&particleSystem, ID);

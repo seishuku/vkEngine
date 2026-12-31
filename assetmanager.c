@@ -4,7 +4,78 @@
 #include "utils/loadingscreen.h"
 #include "vulkan/vulkan.h"
 #include "engine.h"
+#include "render.h"
 #include "assetmanager.h"
+
+// Layout is:
+// { asset index, asset type, asset filename, asset loading flags }
+// Index mapping is done through assetIndices to access asset by enum name for fast lookup.
+// Example: To get SOUND_PEW1, use asset[assetIndices[SOUND_PEW1].sound...
+// This will probably change later, just not sure of a less bad way of doing it right now.
+AssetManager_t assets[]=
+{
+	{ TEXTURE_ASTEROID1,        	ASSET_TEXTURE,		"assets/textures/asteroid1.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_ASTEROID1_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid1_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_ASTEROID2,        	ASSET_TEXTURE,		"assets/textures/asteroid2.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_ASTEROID2_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid2_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_ASTEROID3,        	ASSET_TEXTURE,		"assets/textures/asteroid3.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_ASTEROID3_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid3_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_ASTEROID4,        	ASSET_TEXTURE,		"assets/textures/asteroid4.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_ASTEROID4_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid4_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER1,         	ASSET_TEXTURE,		"assets/textures/crono782.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER1_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER2,         	ASSET_TEXTURE,		"assets/textures/cubik.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER2_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER3,         	ASSET_TEXTURE,		"assets/textures/freelancer.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER3_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER4,         	ASSET_TEXTURE,		"assets/textures/idolknight.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER4_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER5,         	ASSET_TEXTURE,		"assets/textures/krulspeld1.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER5_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER6,         	ASSET_TEXTURE,		"assets/textures/psionic.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER6_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER7,         	ASSET_TEXTURE,		"assets/textures/thor.qoi",			IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER7_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FIGHTER8,         	ASSET_TEXTURE,		"assets/textures/wilko.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_FIGHTER8_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_CUBE,             	ASSET_TEXTURE,		"assets/textures/null.qoi",			IMAGE_MIPMAP|IMAGE_BILINEAR },
+	{ TEXTURE_CUBE_NORMAL,      	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
+	{ TEXTURE_FOX,					ASSET_TEXTURE,		"assets/fox.tga",					IMAGE_NEAREST },
+	{ TEXTURE_CROSSHAIR,        	ASSET_TEXTURE,		"assets/crosshair.qoi",				IMAGE_NONE },
+	{ TEXTURE_CONSOLEBG,			ASSET_TEXTURE,		"assets/splash.qoi",				IMAGE_NONE },
+
+	{ MODEL_ASTEROID1,          	ASSET_MODEL,		"assets/models/asteroid1.bmodel" },
+	{ MODEL_ASTEROID2,          	ASSET_MODEL,		"assets/models/asteroid2.bmodel" },
+	{ MODEL_ASTEROID3,          	ASSET_MODEL,		"assets/models/asteroid3.bmodel" },
+	{ MODEL_ASTEROID4,          	ASSET_MODEL,		"assets/models/asteroid4.bmodel" },
+	{ MODEL_FIGHTER,            	ASSET_MODEL,		"assets/models/fighter1.bmodel" },
+	{ MODEL_CUBE,               	ASSET_MODEL,		"assets/models/cube.bmodel" },
+	{ MODEL_SPHERE,					ASSET_MODEL,		"assets/models/sphere.bmodel" },
+	{ MODEL_TEST,					ASSET_MODEL,		"assets/models/test.bmodel" },
+
+	{ ANIMATION_TEST_CROSS,			ASSET_ANIMATION,	"assets/animations/test_cross.banim" },
+	{ ANIMATION_TEST_CROUCH_IDLE,	ASSET_ANIMATION,	"assets/animations/test_crouch_idle.banim" },
+	{ ANIMATION_TEST_CROUCH_WALK,	ASSET_ANIMATION, 	"assets/animations/test_crouch_walk.banim" },
+	{ ANIMATION_TEST_DANCE,			ASSET_ANIMATION,	"assets/animations/test_dance.banim" },
+	{ ANIMATION_TEST_FALL,			ASSET_ANIMATION,	"assets/animations/test_fall.banim" },
+	{ ANIMATION_TEST_IDLE,			ASSET_ANIMATION,	"assets/animations/test_idle.banim" },
+	{ ANIMATION_TEST_JAB,			ASSET_ANIMATION,	"assets/animations/test_jab.banim" },
+	{ ANIMATION_TEST_JUMP,			ASSET_ANIMATION,	"assets/animations/test_jump.banim" },
+	{ ANIMATION_TEST_LAND,			ASSET_ANIMATION,	"assets/animations/test_land.banim" },
+	{ ANIMATION_TEST_RUN,			ASSET_ANIMATION,	"assets/animations/test_run.banim" },
+	{ ANIMATION_TEST_WALK, 			ASSET_ANIMATION,	"assets/animations/test_walk.banim" },
+
+	{ SOUND_PEW1,					ASSET_SOUND,		"assets/sounds/pew1.wav" },
+	{ SOUND_PEW2,					ASSET_SOUND,		"assets/sounds/pew2.wav" },
+	{ SOUND_PEW3,					ASSET_SOUND,		"assets/sounds/pew3.wav" },
+	{ SOUND_STONE1,					ASSET_SOUND,		"assets/sounds/stone1.wav" },
+	{ SOUND_STONE2,					ASSET_SOUND,		"assets/sounds/stone2.wav" },
+	{ SOUND_STONE3,					ASSET_SOUND,		"assets/sounds/stone3.wav" },
+	{ SOUND_CRASH,					ASSET_SOUND,		"assets/sounds/crash.wav" },
+	{ SOUND_EXPLODE1,				ASSET_SOUND,		"assets/sounds/explode1.qoa" },
+	{ SOUND_EXPLODE2,				ASSET_SOUND,		"assets/sounds/explode2.qoa" },
+	{ SOUND_EXPLODE3,				ASSET_SOUND,		"assets/sounds/explode3.qoa" },
+};
 
 GlobalMesh_t globalMesh;
 
@@ -141,75 +212,47 @@ static bool BuildGlobalMeshPool(void)
 	return true;
 }
 
-// Layout is:
-// { asset index, asset type, asset filename, asset loading flags }
-// Index mapping is done through assetIndices to access asset by enum name for fast lookup.
-// Example: To get SOUND_PEW1, use asset[assetIndices[SOUND_PEW1].sound...
-// This will probably change later, just not sure of a less bad way of doing it right now.
-AssetManager_t assets[]=
+GlobalMaterial_t globalMaterial;
+
+bool AddGlobalMaterial(uint32_t tex0, uint32_t tex1)
 {
-	{ TEXTURE_ASTEROID1,        	ASSET_TEXTURE,		"assets/textures/asteroid1.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_ASTEROID1_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid1_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_ASTEROID2,        	ASSET_TEXTURE,		"assets/textures/asteroid2.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_ASTEROID2_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid2_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_ASTEROID3,        	ASSET_TEXTURE,		"assets/textures/asteroid3.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_ASTEROID3_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid3_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_ASTEROID4,        	ASSET_TEXTURE,		"assets/textures/asteroid4.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_ASTEROID4_NORMAL, 	ASSET_TEXTURE,		"assets/textures/asteroid4_n.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER1,         	ASSET_TEXTURE,		"assets/textures/crono782.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER1_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER2,         	ASSET_TEXTURE,		"assets/textures/cubik.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER2_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER3,         	ASSET_TEXTURE,		"assets/textures/freelancer.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER3_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER4,         	ASSET_TEXTURE,		"assets/textures/idolknight.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER4_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER5,         	ASSET_TEXTURE,		"assets/textures/krulspeld1.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER5_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER6,         	ASSET_TEXTURE,		"assets/textures/psionic.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER6_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER7,         	ASSET_TEXTURE,		"assets/textures/thor.qoi",			IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER7_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FIGHTER8,         	ASSET_TEXTURE,		"assets/textures/wilko.qoi",		IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_FIGHTER8_NORMAL,  	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_CUBE,             	ASSET_TEXTURE,		"assets/textures/null.qoi",			IMAGE_MIPMAP|IMAGE_BILINEAR },
-	{ TEXTURE_CUBE_NORMAL,      	ASSET_TEXTURE,		"assets/textures/null_normal.qoi",	IMAGE_MIPMAP|IMAGE_BILINEAR|IMAGE_NORMALIZE },
-	{ TEXTURE_FOX,					ASSET_TEXTURE,		"assets/fox.tga",					IMAGE_NEAREST },
-	{ TEXTURE_CROSSHAIR,        	ASSET_TEXTURE,		"assets/crosshair.qoi",				IMAGE_NONE },
-	{ TEXTURE_CONSOLEBG,			ASSET_TEXTURE,		"assets/splash.qoi",				IMAGE_NONE },
+	if(globalMaterial.numMaterials>=MAX_GLOBAL_MATERIALS)
+		return false;
 
-	{ MODEL_ASTEROID1,          	ASSET_MODEL,		"assets/models/asteroid1.bmodel" },
-	{ MODEL_ASTEROID2,          	ASSET_MODEL,		"assets/models/asteroid2.bmodel" },
-	{ MODEL_ASTEROID3,          	ASSET_MODEL,		"assets/models/asteroid3.bmodel" },
-	{ MODEL_ASTEROID4,          	ASSET_MODEL,		"assets/models/asteroid4.bmodel" },
-	{ MODEL_FIGHTER,            	ASSET_MODEL,		"assets/models/fighter1.bmodel" },
-	{ MODEL_CUBE,               	ASSET_MODEL,		"assets/models/cube.bmodel" },
-	{ MODEL_SPHERE,					ASSET_MODEL,		"assets/models/sphere.bmodel" },
-	{ MODEL_TEST,					ASSET_MODEL,		"assets/models/test.bmodel" },
+	const uint32_t i=globalMaterial.numMaterials;
 
-	{ ANIMATION_TEST_CROSS,			ASSET_ANIMATION,	"assets/animations/test_cross.banim" },
-	{ ANIMATION_TEST_CROUCH_IDLE,	ASSET_ANIMATION,	"assets/animations/test_crouch_idle.banim" },
-	{ ANIMATION_TEST_CROUCH_WALK,	ASSET_ANIMATION, 	"assets/animations/test_crouch_walk.banim" },
-	{ ANIMATION_TEST_DANCE,			ASSET_ANIMATION,	"assets/animations/test_dance.banim" },
-	{ ANIMATION_TEST_FALL,			ASSET_ANIMATION,	"assets/animations/test_fall.banim" },
-	{ ANIMATION_TEST_IDLE,			ASSET_ANIMATION,	"assets/animations/test_idle.banim" },
-	{ ANIMATION_TEST_JAB,			ASSET_ANIMATION,	"assets/animations/test_jab.banim" },
-	{ ANIMATION_TEST_JUMP,			ASSET_ANIMATION,	"assets/animations/test_jump.banim" },
-	{ ANIMATION_TEST_LAND,			ASSET_ANIMATION,	"assets/animations/test_land.banim" },
-	{ ANIMATION_TEST_RUN,			ASSET_ANIMATION,	"assets/animations/test_run.banim" },
-	{ ANIMATION_TEST_WALK, 			ASSET_ANIMATION,	"assets/animations/test_walk.banim" },
+	globalMaterial.materials[i].textureIDs[0]=tex0;
+	globalMaterial.materials[i].textureIDs[1]=tex1;
 
-	{ SOUND_PEW1,					ASSET_SOUND,		"assets/sounds/pew1.wav" },
-	{ SOUND_PEW2,					ASSET_SOUND,		"assets/sounds/pew2.wav" },
-	{ SOUND_PEW3,					ASSET_SOUND,		"assets/sounds/pew3.wav" },
-	{ SOUND_STONE1,					ASSET_SOUND,		"assets/sounds/stone1.wav" },
-	{ SOUND_STONE2,					ASSET_SOUND,		"assets/sounds/stone2.wav" },
-	{ SOUND_STONE3,					ASSET_SOUND,		"assets/sounds/stone3.wav" },
-	{ SOUND_CRASH,					ASSET_SOUND,		"assets/sounds/crash.wav" },
-	{ SOUND_EXPLODE1,				ASSET_SOUND,		"assets/sounds/explode1.qoa" },
-	{ SOUND_EXPLODE2,				ASSET_SOUND,		"assets/sounds/explode2.qoa" },
-	{ SOUND_EXPLODE3,				ASSET_SOUND,		"assets/sounds/explode3.qoa" },
-};
+	vkuInitDescriptorSet(&globalMaterial.materials[i].descriptorSet, vkContext.device);
+	vkuDescriptorSet_AddBinding(&globalMaterial.materials[i].descriptorSet, 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuDescriptorSet_AddBinding(&globalMaterial.materials[i].descriptorSet, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT);
+	vkuAssembleDescriptorSetLayout(&globalMaterial.materials[i].descriptorSet);
+
+	globalMaterial.numMaterials++;
+
+	return true;
+}
+
+bool BuildGlobalMaterialDescriptors(void)
+{
+	for(uint32_t i=0;i<globalMaterial.numMaterials;i++)
+	{
+		VkuImage_t *tex0=&AssetManager_GetAsset(assets, globalMaterial.materials[i].textureIDs[0])->image;
+		VkuImage_t *tex1=&AssetManager_GetAsset(assets, globalMaterial.materials[i].textureIDs[1])->image;
+
+		if(!vkuDescriptorSet_UpdateBindingImageInfo(&globalMaterial.materials[i].descriptorSet, 0, tex0->sampler, tex0->imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL))
+			return false;
+
+		if(!vkuDescriptorSet_UpdateBindingImageInfo(&globalMaterial.materials[i].descriptorSet, 1, tex1->sampler, tex1->imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL))
+			return false;
+
+		if(!vkuAllocateUpdateDescriptorSet(&globalMaterial.materials[i].descriptorSet, persistentPool))
+			return false;
+	}
+
+	return true;
+}
 
 uint32_t assetIndices[NUM_ASSETS]={ 0 };
 
@@ -320,4 +363,7 @@ void AssetManagerDestroy(AssetManager_t *assets, uint32_t numAssets)
 
 	vkuDestroyBuffer(&vkContext, &globalMesh.vertices);
 	vkuDestroyBuffer(&vkContext, &globalMesh.indices);
+
+	for(uint32_t i=0;i<globalMaterial.numMaterials;i++)
+		vkDestroyDescriptorSetLayout(vkContext.device, globalMaterial.materials[i].descriptorSet.layouts[0], NULL);
 }

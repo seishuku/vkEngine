@@ -122,6 +122,8 @@ void RenderCreateFrameResources(void)
 		for(uint32_t j=0;j<(config.isVR?2:1);j++)
 			UpdateAndAllocateCommonDescriptor(i, j);
 	}
+
+	BuildGlobalMaterialDescriptors();
 }
 
 void RenderDestroyFrameResources(void)
@@ -579,7 +581,7 @@ void Thread_Main(void *arg)
 	//////
 
 	////// Asteroids
-	DrawLighting(data->perFrame[data->index].secCommandBuffer[data->eye], &entityList, data->index, data->eye, data->perFrame[data->index].descriptorPool[data->eye]);
+	DrawLighting(data->perFrame[data->index].secCommandBuffer[data->eye], entityList, data->index, data->eye, data->perFrame[data->index].descriptorPool[data->eye]);
 	//////
 
 #if 1
