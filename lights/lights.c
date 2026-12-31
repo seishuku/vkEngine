@@ -519,10 +519,14 @@ void Lights_UpdateShadowMaps(Lights_t *lights, VkCommandBuffer commandBuffer, co
 	if(lights==NULL||lights->numShadows==0||frameIndex>=FRAMES_IN_FLIGHT)
 		return;
 
-	bool descriptorReady=false;
-
 	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
 	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
+
+	vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[frameIndex].instanceBuffer.buffer, &(VkDeviceSize) { 0 });
+
+	vkuDescriptorSet_UpdateBindingBufferInfo(&lights->shadowPipeline.descriptorSet, 0, animationSystem.perFrame[frameIndex].paletteBuffer.buffer, 0, VK_WHOLE_SIZE);
+	vkuAllocateUpdateDescriptorSet(&lights->shadowPipeline.descriptorSet, descriptorPool);
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, lights->shadowPipeline.pipelineLayout, 0, 1, &lights->shadowPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
 
 	for(size_t i=0;i<List_GetCount(&lights->lights);i++)
 	{
@@ -530,15 +534,6 @@ void Lights_UpdateShadowMaps(Lights_t *lights, VkCommandBuffer commandBuffer, co
 
 		if(light->shadowSlot<0)
 			continue;
-
-		// Skinned models need the bone palette, it's the same for every face so it's set up once, and only if something casts a shadow
-		if(!descriptorReady)
-		{
-			vkuDescriptorSet_UpdateBindingBufferInfo(&lights->shadowPipeline.descriptorSet, 0, animationSystem.perFrame[frameIndex].paletteBuffer.buffer, 0, VK_WHOLE_SIZE);
-			vkuAllocateUpdateDescriptorSet(&lights->shadowPipeline.descriptorSet, descriptorPool);
-
-			descriptorReady=true;
-		}
 
 		for(uint32_t face=0;face<6;face++)
 		{
@@ -562,30 +557,8 @@ void Lights_UpdateShadowMaps(Lights_t *lights, VkCommandBuffer commandBuffer, co
 
 			vkCmdPushConstants(commandBuffer, lights->shadowPipeline.pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(matrix), &lights->shadowMatrix[layer]);
 
-			vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, lights->shadowPipeline.pipelineLayout, 0, 1, &lights->shadowPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
-
 			// Draw entity batches
-			for(uint32_t b=0;b<entityList->batchCount;b++)
-			{
-				const EntityBatch_t *batch=&entityList->batches[b];
-
-				if(batch->noRender)
-					continue;
-
-				const BModel_t *model=&AssetManager_GetAsset(assets, batch->modelID)->model;
-
-				// vkCmdBindVertexBuffers(commandBuffer, 0, 1, &model->vertexBuffer.buffer, &(VkDeviceSize){0});
-
-				// Offset the instance buffer binding to the start of this batch
-				VkDeviceSize instanceOffset=sizeof(EntityInstance_t)*batch->instanceOffset;
-				vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[frameIndex].instanceBuffer.buffer, &instanceOffset);
-
-				for(uint32_t m=0;m<model->numMesh;m++)
-				{
-					// vkCmdBindIndexBuffer(commandBuffer, model->mesh[m].indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-					vkCmdDrawIndexed(commandBuffer, model->mesh[m].numFace*3, batch->instanceCount, model->mesh[m].firstIndex, model->baseVertex, 0);
-				}
-			}
+			vkCmdDrawIndexedIndirect(commandBuffer, entityList->perFrame[frameIndex].indirectBuffer.buffer, 0, entityList->perFrame[frameIndex].drawCount, sizeof(VkDrawIndexedIndirectCommand));
 
 			vkCmdEndRenderPass(commandBuffer);
 		}

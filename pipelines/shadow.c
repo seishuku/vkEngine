@@ -268,10 +268,22 @@ bool CreateShadowPipeline(void)
 
 void ShadowUpdateMap(VkCommandBuffer commandBuffer, const EntityList_t *entityList, uint32_t frameIndex, VkDescriptorPool descriptorPool)
 {
+	matrix view=perFrame[frameIndex].mainUBO[0]->view;
+	vec3 lightDir={
+		-perFrame[frameIndex].skyboxUBO[0]->uSunPosition.x,
+		-perFrame[frameIndex].skyboxUBO[0]->uSunPosition.y,
+		-perFrame[frameIndex].skyboxUBO[0]->uSunPosition.z
+	};
+	Vec3_Normalize(&lightDir);
+
 	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &globalMesh.vertices.buffer, &(VkDeviceSize){ 0 });
 	vkCmdBindIndexBuffer(commandBuffer, globalMesh.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
 
 	vkCmdBindVertexBuffers(commandBuffer, 1, 1, &entityList->perFrame[frameIndex].instanceBuffer.buffer, &(VkDeviceSize){ 0 });
+
+	vkuDescriptorSet_UpdateBindingBufferInfo(&shadowPipeline.descriptorSet, 0, animationSystem.perFrame[frameIndex].paletteBuffer.buffer, 0, VK_WHOLE_SIZE);
+	vkuAllocateUpdateDescriptorSet(&shadowPipeline.descriptorSet, descriptorPool);
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, shadowPipeline.pipelineLayout, 0, 1, &shadowPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
 
 	for(uint32_t cascade=0;cascade<NUM_CASCADES;cascade++)
 	{
@@ -292,25 +304,13 @@ void ShadowUpdateMap(VkCommandBuffer commandBuffer, const EntityList_t *entityLi
 		vkCmdSetViewport(commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)shadowSize, (float)shadowSize, 0.0f, 1.0f });
 		vkCmdSetScissor(commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { shadowSize, shadowSize } });
 
-		matrix view=perFrame[frameIndex].mainUBO[0]->view;
-		vec3 lightDir={
-			-perFrame[frameIndex].skyboxUBO[0]->uSunPosition.x,
-			-perFrame[frameIndex].skyboxUBO[0]->uSunPosition.y,
-			-perFrame[frameIndex].skyboxUBO[0]->uSunPosition.z
-		};
-		Vec3_Normalize(&lightDir);
-
 		shadowMVP[cascade]=BuildShadowMatrix(90.0f, (float)swapchain.extent.width/(float)swapchain.extent.height, cascadeSplits[cascade], cascadeSplits[cascade+1], view, lightDir);
 
 		vkCmdPushConstants(commandBuffer, shadowPipeline.pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(matrix), &shadowMVP[cascade]);
 
-		vkuDescriptorSet_UpdateBindingBufferInfo(&shadowPipeline.descriptorSet, 0, animationSystem.perFrame[frameIndex].paletteBuffer.buffer, 0, VK_WHOLE_SIZE);
-		vkuAllocateUpdateDescriptorSet(&shadowPipeline.descriptorSet, descriptorPool);
-
-		vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, shadowPipeline.pipelineLayout, 0, 1, &shadowPipeline.descriptorSet.descriptorSet, 0, VK_NULL_HANDLE);
-
 		// Draw entity batches
 		vkCmdDrawIndexedIndirect(commandBuffer, entityList->perFrame[frameIndex].indirectBuffer.buffer, 0, entityList->perFrame[frameIndex].drawCount, sizeof(VkDrawIndexedIndirectCommand));
+
 		vkCmdEndRenderPass(commandBuffer);
 	}
 }
