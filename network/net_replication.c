@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "../system/system.h"
 #include "net_replication.h"
 
 #define MSG_LIFECYCLE	0xA0	// Reliable: a list of spawns and destroys
@@ -88,7 +89,7 @@ static bool Changed(const NetRepState_t *a, const NetRepState_t *b)
 
 NetRepServer_t *NetRepServer_Create(NetHost_t *host)
 {
-	NetRepServer_t *rep=(NetRepServer_t *)calloc(1, sizeof(NetRepServer_t));
+	NetRepServer_t *rep=(NetRepServer_t *)Zone_Calloc(zone, sizeof(NetRepServer_t), 1);
 
 	if(rep)
 		rep->host=host;
@@ -98,7 +99,7 @@ NetRepServer_t *NetRepServer_Create(NetHost_t *host)
 
 void NetRepServer_Destroy(NetRepServer_t *rep)
 {
-	free(rep);
+	Zone_Free(zone, rep);
 }
 
 void NetRepServer_AddPeer(NetRepServer_t *rep, uint32_t peer)

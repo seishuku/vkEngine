@@ -1,9 +1,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "../system/system.h"
 #include "network.h"
 #include "net_host.h"
-#include "../system/system.h"
 
 // Packet: protocol u32, type u8, session u32
 // DATA adds: ack u32 (next reliable seq wanted), ackBits u32 (seqs received past ack),
@@ -475,7 +475,7 @@ static void FlushPeer(NetHost_t *host, Peer_t *peer)
 
 NetHost_t *NetHost_Create(void)
 {
-	NetHost_t *host=(NetHost_t *)calloc(1, sizeof(NetHost_t));
+	NetHost_t *host=(NetHost_t *)Zone_Calloc(zone, sizeof(NetHost_t), 1);
 
 	if(!host)
 		return NULL;
@@ -487,7 +487,7 @@ NetHost_t *NetHost_Create(void)
 	if(host->socket==-1)
 	{
 		Network_Destroy();
-		free(host);
+		Zone_Free(zone, host);
 		return NULL;
 	}
 
@@ -504,7 +504,7 @@ void NetHost_Destroy(NetHost_t *host)
 
 	Network_SocketClose(host->socket);
 	Network_Destroy();
-	free(host);
+	Zone_Free(zone, host);
 }
 
 bool NetHost_Listen(NetHost_t *host, uint16_t port)
