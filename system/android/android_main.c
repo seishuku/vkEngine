@@ -24,7 +24,7 @@ bool isDone=false;
 
 float fps=0.0f, fDeltaTime=0.0f, fTime=0.0;
 
-static const float scale=2.0;
+static const float scale=0.5f;
 
 struct
 {
@@ -167,8 +167,8 @@ static int32_t app_handle_input(struct android_app *app, AInputEvent *event)
 
 							MouseEvent_t ev=
 							{
-								.dx=(int32_t)					  (AMotionEvent_getX(event, pointerIndex)/scale),
-								.dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, pointerIndex)/scale)),
+								.dx=(int32_t)					  (AMotionEvent_getX(event, pointerIndex)),
+								.dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, pointerIndex))),
 								.dz=0,
 								.button=MOUSE_TOUCH1<<i
 							};
@@ -192,8 +192,8 @@ static int32_t app_handle_input(struct android_app *app, AInputEvent *event)
 					        {
 								MouseEvent_t ev=
 								{
-						            .dx=(int32_t)					  (AMotionEvent_getX(event, p)/scale),
-						            .dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, p)/scale)),
+						            .dx=(int32_t)					  (AMotionEvent_getX(event, p)),
+						            .dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, p))),
 						            .dz=0,
 						            .button=MOUSE_TOUCH1<<i
 								};
@@ -215,8 +215,8 @@ static int32_t app_handle_input(struct android_app *app, AInputEvent *event)
 				        {
 							MouseEvent_t ev=
 							{
-								.dx=(int32_t)					  (AMotionEvent_getX(event, pointerIndex)/scale),
-								.dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, pointerIndex)/scale)),
+								.dx=(int32_t)					  (AMotionEvent_getX(event, pointerIndex)),
+								.dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, pointerIndex))),
 								.dz=0,
 								.button=MOUSE_TOUCH1<<i
 							};
@@ -236,8 +236,8 @@ static int32_t app_handle_input(struct android_app *app, AInputEvent *event)
 				        {
 							MouseEvent_t ev=
 							{
-								.dx=(int32_t)					  (AMotionEvent_getX(event, pointerIndex)/scale),
-								.dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, pointerIndex)/scale)),
+								.dx=(int32_t)					  (AMotionEvent_getX(event, pointerIndex)),
+								.dy=(int32_t)(config.windowHeight-(AMotionEvent_getY(event, pointerIndex))),
 								.dz=0,
 								.button=MOUSE_TOUCH1<<i
 							};
@@ -334,8 +334,8 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 				return;
 			}
 
-			config.windowWidth=(uint32_t)((float)ANativeWindow_getWidth(app->window)/scale);
-			config.windowHeight=(uint32_t)((float)ANativeWindow_getHeight(app->window)/scale);
+			config.windowWidth=(uint32_t)ANativeWindow_getWidth(app->window);
+			config.windowHeight=(uint32_t)ANativeWindow_getHeight(app->window);
 			DBGPRINTF(DEBUG_ERROR, "Window size: %dx%d\n", config.windowWidth, config.windowHeight);
 			ANativeWindow_setBuffersGeometry(app->window, config.windowWidth, config.windowHeight, 0);
 
@@ -398,8 +398,8 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 			}
 			else
 			{
-				config.renderWidth=swapchain.extent.width;
-				config.renderHeight=swapchain.extent.height;
+				config.renderWidth=(uint32_t)((float)swapchain.extent.width*scale);
+				config.renderHeight=(uint32_t)((float)swapchain.extent.height*scale);
 			}
 
 			DBGPRINTF(DEBUG_ERROR, "Render size: %dx%d\n", config.renderWidth, config.renderHeight);

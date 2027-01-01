@@ -38,8 +38,8 @@ void CreateCompositeFramebuffers(void)
 				.renderPass=compositeRenderPass,
 				.attachmentCount=1,
 				.pAttachments=(VkImageView[]){ swapchain.imageView[i] },
-				.width=config.renderWidth,
-				.height=config.renderHeight,
+				.width=config.windowWidth,
+				.height=config.windowHeight,
 				.layers=1,
 			}, 0, &compositeFramebuffer[i][0]);
 		}
@@ -200,11 +200,11 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 		.framebuffer=compositeFramebuffer[imageIndex][eye],
 		.clearValueCount=1,
 		.pClearValues=(VkClearValue[]){ {{{ 0.0f, 0.0f, 0.0f, 1.0f }}} },
-		.renderArea={ { 0, 0 }, { config.renderWidth, config.renderHeight } },
+		.renderArea={ { 0, 0 }, { config.windowWidth, config.windowHeight } },
 	}, VK_SUBPASS_CONTENTS_INLINE);
 
-	vkCmdSetViewport(perFrame[frameIndex].commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)config.renderWidth, (float)config.renderHeight, 0.0f, 1.0f });
-	vkCmdSetScissor(perFrame[frameIndex].commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { config.renderWidth, config.renderHeight } });
+	vkCmdSetViewport(perFrame[frameIndex].commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)config.windowWidth, (float)config.windowHeight, 0.0f, 1.0f });
+	vkCmdSetScissor(perFrame[frameIndex].commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { config.windowWidth, config.windowHeight } });
 
 	vkCmdBindPipeline(perFrame[frameIndex].commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, compositePipeline.pipeline.pipeline);
 
@@ -228,8 +228,8 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 		uint32_t uSamples, uFrame;
 	} PC;
 
-	PC.uSize[0]=config.renderWidth;
-	PC.uSize[1]=config.renderHeight;
+	PC.uSize[0]=config.windowWidth;
+	PC.uSize[1]=config.windowHeight;
 	PC.uSamples=config.msaaSamples;
 	PC.uFrame=uFrame++;
 
@@ -252,7 +252,7 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 		UI_Draw(&UI, perFrame[frameIndex].commandBuffer, perFrame[frameIndex].descriptorPool, mvp, fDeltaTime);
 
 		// Draw text in the compositing renderpass
-		Font_Print(&font, 16.0f, 0.0f, (float)config.renderHeight-16.0f,
+		Font_Print(&font, 16.0f, 0.0f, (float)config.windowHeight-16.0f,
 			"FPS: %0.1f\n\x1B[33m"
 			"Frame time: %0.3fms\n"
 			"Audio time: %0.3fms\n"

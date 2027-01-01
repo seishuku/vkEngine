@@ -20,6 +20,7 @@
 #include "../../vr/vr.h"
 #include "../../vulkan/vulkan.h"
 #include "../../engine.h"
+#include "../../render.h"
 
 MemZone_t *zone;
 

@@ -250,6 +250,9 @@ void RenderRecreateSwapchain(void)
 	if(config.isVR)
 		return;
 
+	const float renderScaleX=swapchain.extent.width?(float)config.renderWidth/swapchain.extent.width:1.0f;
+	const float renderScaleY=swapchain.extent.height?(float)config.renderHeight/swapchain.extent.height:1.0f;
+
 	// Wait for the device to complete any pending work
 	vkDeviceWaitIdle(vkContext.device);
 
@@ -272,11 +275,11 @@ void RenderRecreateSwapchain(void)
 	// Recreate the swapchain, vkuCreateSwapchain will see that there is an existing swapchain and deal accordingly.
 	vkuCreateSwapchain(&vkContext, &swapchain, VK_TRUE);
 
-	config.renderWidth=max(2, swapchain.extent.width);
-	config.renderHeight=max(2, swapchain.extent.height);
+	config.renderWidth=max(2, (uint32_t)(swapchain.extent.width*renderScaleX));
+	config.renderHeight=max(2, (uint32_t)(swapchain.extent.height*renderScaleY));
 
-	UI.size.x=(float)config.renderWidth;
-	UI.size.y=(float)config.renderHeight;
+	UI.size.x=(float)config.windowWidth;
+	UI.size.y=(float)config.windowHeight;
 
 	// Recreate the framebuffer
 	RenderCreateFramebuffers(0);

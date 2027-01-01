@@ -35,13 +35,13 @@ void LoadingScreenAdvance(LoadingScreen_t *loadingScreen)
 		.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
 		.renderPass=loadingScreen->renderPass,
 		.framebuffer=loadingScreen->framebuffer[imageIndex],
-		.renderArea={ { 0, 0 }, { config.renderWidth, config.renderHeight } },
+		.renderArea={ { 0, 0 }, { config.windowWidth, config.windowHeight } },
 		.clearValueCount=1,
 		.pClearValues=(VkClearValue[]){ {{{ 0.0f, 0.0f, 0.0f, 1.0f }}} },
 	}, VK_SUBPASS_CONTENTS_INLINE);
 
-	vkCmdSetViewport(loadingScreen->commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)config.renderWidth, (float)config.renderHeight, 0.0f, 1.0f });
-	vkCmdSetScissor(loadingScreen->commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { config.renderWidth, config.renderHeight } });
+	vkCmdSetViewport(loadingScreen->commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)config.windowWidth, (float)config.windowHeight, 0.0f, 1.0f });
+	vkCmdSetScissor(loadingScreen->commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { config.windowWidth, config.windowHeight } });
 
 #ifdef ANDROID
 	matrix local=MatrixMult(MatrixScale(1.0f, -1.0f, 1.0f), MatrixRotate(PI/2.0f, 0.0f, 0.0f, 1.0f));
@@ -134,11 +134,11 @@ bool LoadingScreenInit(LoadingScreen_t *loadingScreen, uint32_t numItems)
 	if(!Image_Upload(&vkContext, &loadingScreen->logo, "assets/splash.qoi", IMAGE_BILINEAR))
 		return false;
 
-	if(!UI_Init(&loadingScreen->UI, Vec2(0, 0), Vec2(config.renderWidth, config.renderHeight), loadingScreen->renderPass))
+	if(!UI_Init(&loadingScreen->UI, Vec2(0, 0), Vec2(config.windowWidth, config.windowHeight), loadingScreen->renderPass))
 		return false;
 
-	UI_AddSprite(&loadingScreen->UI, Vec2(config.renderWidth/2, config.renderHeight/2), Vec2(config.renderWidth, config.renderHeight), Vec3b(1.0f), UI_CONTROL_VISIBLE, &loadingScreen->logo, 0.0f);
-	loadingScreen->loadingGraphID=UI_AddBarGraph(&loadingScreen->UI, Vec2((config.renderWidth/2)-200, (config.renderHeight/2)-50), Vec2(400, 100), Vec3(0.1, 0.1, 0.6), UI_CONTROL_VISIBLE, "Loading...", UI_CONTROL_READONLY, UI_CONTROL_HORIZONTAL, 0.0f, 1.0f, 0.0f);
+	UI_AddSprite(&loadingScreen->UI, Vec2(config.windowWidth/2, config.windowHeight/2), Vec2(config.windowWidth, config.windowHeight), Vec3b(1.0f), UI_CONTROL_VISIBLE, &loadingScreen->logo, 0.0f);
+	loadingScreen->loadingGraphID=UI_AddBarGraph(&loadingScreen->UI, Vec2((config.windowWidth/2)-200, (config.windowHeight/2)-50), Vec2(400, 100), Vec3(0.1, 0.1, 0.6), UI_CONTROL_VISIBLE, "Loading...", UI_CONTROL_READONLY, UI_CONTROL_HORIZONTAL, 0.0f, 1.0f, 0.0f);
 
 	for(uint32_t i=0;i<swapchain.numImages;i++)
 	{
@@ -148,8 +148,8 @@ bool LoadingScreenInit(LoadingScreen_t *loadingScreen, uint32_t numItems)
 			.renderPass=loadingScreen->renderPass,
 			.attachmentCount=1,
 			.pAttachments=(VkImageView[]){ swapchain.imageView[i] },
-			.width=config.renderWidth,
-			.height=config.renderHeight,
+			.width=config.windowWidth,
+			.height=config.windowHeight,
 			.layers=1,
 		}, 0, &loadingScreen->framebuffer[i]);
 	}

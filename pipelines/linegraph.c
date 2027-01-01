@@ -89,7 +89,7 @@ void DrawLineGraph(VkCommandBuffer commandBuffer, LineGraph_t *lineGraph, matrix
 		vec4 color;
 	} linePC;
 
-	linePC.extent=(VkExtent2D){ config.renderWidth, config.renderHeight };
+	linePC.extent=(VkExtent2D){ config.windowWidth, config.windowHeight };
 	linePC.mvp=mvp;
 	linePC.color=lineGraph->color;
 

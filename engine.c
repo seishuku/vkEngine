@@ -1860,16 +1860,16 @@ bool Init(void)
 	}
 	else
 	{
-		uiWidth=config.renderWidth;
-		uiHeight=config.renderHeight;
+		uiWidth=config.windowWidth;
+		uiHeight=config.windowHeight;
 		uiRenderPass=compositeRenderPass;
 	}
 
 	LoadingScreenAdvance(&loadingScreen);
 	CreateLineGraphPipeline(uiRenderPass);
-	CreateLineGraph(&frameTimes, 200, 0.1f, 0.0f, 1.0f/30.0f, Vec2(200.0f, 16.0f), Vec2(120.0f, config.renderHeight-32.0f), Vec4(0.5f, 0.5f, 0.0f, 1.0f));
-	CreateLineGraph(&audioTimes, 200, 0.1f, 0.0f, 1.0f/30.0f, Vec2(200.0f, 16.0f), Vec2(120.0f, config.renderHeight-48.0f), Vec4(0.5f, 0.5f, 0.0f, 1.0f));
-	CreateLineGraph(&physicsTimes, 200, 0.1f, 0.0f, 1.0f/30.0f, Vec2(200.0f, 16.0f), Vec2(120.0f, config.renderHeight-64.0f), Vec4(0.5f, 0.5f, 0.0f, 1.0f));
+	CreateLineGraph(&frameTimes, 200, 0.1f, 0.0f, 1.0f/30.0f, Vec2(200.0f, 16.0f), Vec2(120.0f, uiHeight-32.0f), Vec4(0.5f, 0.5f, 0.0f, 1.0f));
+	CreateLineGraph(&audioTimes, 200, 0.1f, 0.0f, 1.0f/30.0f, Vec2(200.0f, 16.0f), Vec2(120.0f, uiHeight-48.0f), Vec4(0.5f, 0.5f, 0.0f, 1.0f));
+	CreateLineGraph(&physicsTimes, 200, 0.1f, 0.0f, 1.0f/30.0f, Vec2(200.0f, 16.0f), Vec2(120.0f, uiHeight-64.0f), Vec4(0.5f, 0.5f, 0.0f, 1.0f));
 
 	Font_Init(&font, uiWidth, uiHeight, uiRenderPass);
 
@@ -1885,7 +1885,7 @@ bool Init(void)
 
 #ifdef ANDROID
 	leftThumbstickID=UI_AddVirtualStick(&UI, Vec2(200, 200), 64, Vec3(1, 1, 1), UI_CONTROL_VISIBLE, "MOVE");
-	rightThumbstickID=UI_AddVirtualStick(&UI, Vec2(config.renderWidth-264, 200), 64, Vec3(1, 1, 1), UI_CONTROL_VISIBLE, "LOOK");
+	rightThumbstickID=UI_AddVirtualStick(&UI, Vec2(uiWidth-264, 200), 64, Vec3(1, 1, 1), UI_CONTROL_VISIBLE, "LOOK");
 
 	UI_AddButton(&UI, Vec2(0.0f, UI.size.y-50.0f), Vec2(100.0f, 50.0f), Vec3(0.25f, 0.25f, 0.25f), UI_CONTROL_VISIBLE, "Random", (UIControlCallback)GenerateWorld);
 	UI_AddButton(&UI, Vec2(0.0f, UI.size.y-100.0f), Vec2(100.0f, 50.0f), Vec3(0.25f, 0.25f, 0.25f), UI_CONTROL_VISIBLE, "Fire", (UIControlCallback)Fire);
