@@ -328,8 +328,6 @@ int main(int argc, char **argv)
 			{
 				config.renderWidth=xrContext.swapchain[0].extent.width;
 				config.renderHeight=xrContext.swapchain[0].extent.height;
-				config.windowWidth=config.renderWidth;
-				config.windowHeight=config.renderHeight;
 			}
 		}
 

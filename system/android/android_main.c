@@ -414,6 +414,9 @@ static void app_handle_cmd(struct android_app *app, int32_t cmd)
 				}
 				else
 				{
+					config.windowWidth=xrContext.uiSwapchain.extent.width;
+					config.windowHeight=xrContext.uiSwapchain.extent.height;
+
 					config.renderWidth=xrContext.swapchain[0].extent.width;
 					config.renderHeight=xrContext.swapchain[0].extent.height;
 				}

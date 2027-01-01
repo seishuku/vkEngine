@@ -80,6 +80,8 @@ extern LineGraph_t frameTimes, audioTimes, physicsTimes;
 
 void GenerateWorld(void);
 
+void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle);
+
 void Net_Fire(vec3 position, vec3 velocity);
 
 #endif

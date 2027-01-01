@@ -576,6 +576,19 @@ void GenerateWorld(void)
 }
 //////
 
+// Emitter callback for the launched emitter's particles
+void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle)
+{
+	particle->position=Vec3b(0.0f);
+
+	// Simple -1.0 to 1.0 random spherical pattern, scaled by 100, fairly short lifespan.
+	vec3 velocity=Vec3(RandFloat()*2.0f-1.0f, RandFloat()*2.0f-1.0f, RandFloat()*2.0f-1.0f);
+	Vec3_Normalize(&velocity);
+	particle->velocity=Vec3_Muls(velocity, 10.0f);
+
+	particle->life=RandFloat()*0.25f+0.01f;
+}
+
 void ExplodeEmitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle)
 {
 	particle->position=Vec3b(0.0f);
@@ -1177,8 +1190,6 @@ static void PrintEnemyStats(const Enemy_t *enemy, float x, float y)
 	);
 }
 
-void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle);
-
 // Particle trails for projectiles the server owns
 static struct
 {
@@ -1301,12 +1312,8 @@ static void Net_Disconnect(void)
 	}
 }
 
-// Render call from system main event loop
-void MainLoop(void)
+void NetLoop(void)
 {
-	static uint32_t index=0, imageIndex[3]={ 0, 0, 0 };
-	static bool acousticTestKeyWasPressed=false;
-
 	if(client)
 	{
 		bool lost=false;
@@ -1381,6 +1388,15 @@ void MainLoop(void)
 			NetHost_Flush(client, now);
 		}
 	}
+}
+
+// Render call from system main event loop
+void MainLoop(void)
+{
+	static uint32_t index=0, imageIndex[3]={ 0, 0, 0 };
+	static bool acousticTestKeyWasPressed=false;
+
+	NetLoop();
 
 	const float frameDt=fmaxf(fDeltaTime, 0.0001f);
 
@@ -1421,6 +1437,7 @@ void MainLoop(void)
 	UI_UpdateBarGraphValue(&UI, playerHealthID, playerHealth);
 
 #if 0
+	// Enemy stats overlay
 	for(uint32_t i=0;i<NUM_ENEMY;i++)
 	{
 		const float columnWidth=200.0f; // adjust to match your stat block width
@@ -1439,6 +1456,7 @@ void MainLoop(void)
 	// TODO: This create a slight race condition while the physics thread is still running
 	//           and the camera frustum and instance data may have a +/-1 frame delay of stale data.
 	//       Seems ok for now, but may change later.
+	// TODO: Combine both eye frustums when in VR mode.
 	matrix mvp=MatrixMult(MatrixMult(perFrame[index].view, perFrame[index].headPose[0]), perFrame[index].projection[0]);
 	frustum cameraFrustum=Frustum_ExtractPlanes(mvp);
 	EntityList_FrustumCull(entityList, cameraFrustum);

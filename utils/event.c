@@ -20,19 +20,6 @@
 #include "../engine.h"
 #include "event.h"
 
-// Emitter callback for the launched emitter's particles
-void emitterCallback(uint32_t index, uint32_t numParticles, Particle_t *particle)
-{
-	particle->position=Vec3b(0.0f);
-
-	// Simple -1.0 to 1.0 random spherical pattern, scaled by 100, fairly short lifespan.
-	vec3 velocity=Vec3(RandFloat()*2.0f-1.0f, RandFloat()*2.0f-1.0f, RandFloat()*2.0f-1.0f);
-	Vec3_Normalize(&velocity);
-	particle->velocity=Vec3_Muls(velocity, 10.0f);
-
-	particle->life=RandFloat()*0.25f+0.01f;
-}
-
 // Launch a "missile"
 // This is basically the same as an emitter callback, but done manually by working on the particle array directly.
 void FireParticleEmitter(vec3 position, vec3 direction)

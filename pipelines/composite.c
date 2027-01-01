@@ -185,6 +185,8 @@ void DestroyComposite(void)
 void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 {
 	static uint32_t uFrame=0;
+	const uint32_t outputWidth=config.isVR?config.renderWidth:config.windowWidth;
+	const uint32_t outputHeight=config.isVR?config.renderHeight:config.windowHeight;
 
 	// Run the post-process chain
 	PostProcess_Draw(perFrame[frameIndex].commandBuffer, frameIndex, eye);
@@ -200,11 +202,11 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 		.framebuffer=compositeFramebuffer[imageIndex][eye],
 		.clearValueCount=1,
 		.pClearValues=(VkClearValue[]){ {{{ 0.0f, 0.0f, 0.0f, 1.0f }}} },
-		.renderArea={ { 0, 0 }, { config.windowWidth, config.windowHeight } },
+		.renderArea={ { 0, 0 }, { outputWidth, outputHeight } },
 	}, VK_SUBPASS_CONTENTS_INLINE);
 
-	vkCmdSetViewport(perFrame[frameIndex].commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)config.windowWidth, (float)config.windowHeight, 0.0f, 1.0f });
-	vkCmdSetScissor(perFrame[frameIndex].commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { config.windowWidth, config.windowHeight } });
+	vkCmdSetViewport(perFrame[frameIndex].commandBuffer, 0, 1, &(VkViewport) { 0.0f, 0.0f, (float)outputWidth, (float)outputHeight, 0.0f, 1.0f });
+	vkCmdSetScissor(perFrame[frameIndex].commandBuffer, 0, 1, &(VkRect2D) { { 0, 0 }, { outputWidth, outputHeight } });
 
 	vkCmdBindPipeline(perFrame[frameIndex].commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, compositePipeline.pipeline.pipeline);
 
@@ -228,8 +230,8 @@ void CompositeDraw(uint32_t imageIndex, uint32_t frameIndex, uint32_t eye)
 		uint32_t uSamples, uFrame;
 	} PC;
 
-	PC.uSize[0]=config.windowWidth;
-	PC.uSize[1]=config.windowHeight;
+	PC.uSize[0]=outputWidth;
+	PC.uSize[1]=outputHeight;
 	PC.uSamples=config.msaaSamples;
 	PC.uFrame=uFrame++;
 

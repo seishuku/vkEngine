@@ -524,8 +524,6 @@ int main(int argc, char **argv)
 		{
 			config.renderWidth=xrContext.swapchain[0].extent.width;
 			config.renderHeight=xrContext.swapchain[0].extent.height;
-			config.windowWidth=config.renderWidth;
-			config.windowHeight=config.renderHeight;
 			MoveWindow(vkContext.hWnd, 0, 0, config.windowWidth/2, config.windowHeight/2, TRUE);
 		}
 	}
