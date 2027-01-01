@@ -306,9 +306,8 @@ void ParticleSystem_Step(ParticleSystem_t *system, float dt)
 		{
 			system->particles[i].velocity=Vec3_Addv(system->particles[i].velocity, Vec3_Muls(system->gravity, dt));
 			system->particles[i].position=Vec3_Addv(system->particles[i].position, Vec3_Muls(system->particles[i].velocity, dt));
+			system->particles[i].life-=dt;
 		}
-
-		system->particles[i].life-=dt;
 	}
 
 	// Run emitters and spawn particles based on emission rate

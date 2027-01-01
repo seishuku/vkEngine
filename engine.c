@@ -1002,7 +1002,6 @@ void Thread_Physics(void *arg)
 				}
 
 				// Run broadphase collision with BVH
-				memset(manifoldList, 0, sizeof(manifoldList));
 				numManifolds=0;
 
 				EntityList_RecalculateBounds(entityList);
@@ -1905,8 +1904,8 @@ bool Init(void)
 	leftThumbstickID=UI_AddVirtualStick(&UI, Vec2(200, 200), 64, Vec3(1, 1, 1), UI_CONTROL_VISIBLE, "MOVE");
 	rightThumbstickID=UI_AddVirtualStick(&UI, Vec2(uiWidth-264, 200), 64, Vec3(1, 1, 1), UI_CONTROL_VISIBLE, "LOOK");
 
-	UI_AddButton(&UI, Vec2(0.0f, UI.size.y-50.0f), Vec2(100.0f, 50.0f), Vec3(0.25f, 0.25f, 0.25f), UI_CONTROL_VISIBLE, "Random", (UIControlCallback)GenerateWorld);
-	UI_AddButton(&UI, Vec2(0.0f, UI.size.y-100.0f), Vec2(100.0f, 50.0f), Vec3(0.25f, 0.25f, 0.25f), UI_CONTROL_VISIBLE, "Fire", (UIControlCallback)Fire);
+	UI_AddButton(&UI, Vec2(0.0f, UI.size.y-150.0f), Vec2(100.0f, 50.0f), Vec3(0.25f, 0.25f, 0.25f), UI_CONTROL_VISIBLE, "Random", (UIControlCallback)GenerateWorld);
+	UI_AddButton(&UI, Vec2(0.0f, UI.size.y-200.0f), Vec2(100.0f, 50.0f), Vec3(0.25f, 0.25f, 0.25f), UI_CONTROL_VISIBLE, "Fire", (UIControlCallback)Fire);
 #endif
 
 	windowID=UI_AddWindow(&UI, Vec2(UI.size.x-450, UI.size.y-50), Vec2(400, 128), Vec3(0.1, 0.1, 0.1), UI_CONTROL_VISIBLE, "Controls");
